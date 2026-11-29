@@ -2,14 +2,14 @@ include(FetchContent)
 
 set(MACH_CAN_INSTALL ON)
 
-find_package(Boost CONFIG QUIET)
+find_package(Boost 1.91.0 CONFIG QUIET)
 
 if(NOT Boost_FOUND)
     set(MACH_CAN_INSTALL OFF)
 
     FetchContent_Declare(
         boost
-        URL https://archives.boost.io/release/1.90.0/source/boost_1_90_0.tar.gz
+        URL https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.gz
     )
 
     FetchContent_MakeAvailable(boost)

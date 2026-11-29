@@ -659,6 +659,9 @@ FodyWeavers.xsd
 
 # End of https://www.toptal.com/developers/gitignore/api/c++,cmake,visualstudio,visualstudiocode,clion,jetbrains
 
+# vcpkg installed dependencies
+/vcpkg_installed/
+
 # CPack / packaging output
 build-package/
 _CPack_Packages/
