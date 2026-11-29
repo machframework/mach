@@ -81,6 +81,8 @@ add_library(mach
     src/csrf/CsrfBuilder.cpp
 
     src/results/Results.cpp
+
+    src/types/uuid.cpp
 )
 
 set_target_properties(mach PROPERTIES
