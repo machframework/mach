@@ -371,3 +371,11 @@ add_mach_catch_test(
     ContentDispositionTests
     http/ContentDispositionTests.cpp
 )
+
+
+# Types
+
+add_mach_catch_test(
+    UuidTests
+    types/UuidTests.cpp
+)
