@@ -18,6 +18,7 @@
 #include <mach/controllers/ControllerBase.hpp>
 #include <mach/controllers/ControllerBuilder.hpp>
 #include <mach/results/Results.hpp>
+#include <mach/uuid.hpp>
 
 #include <mach/detail/binding/RequestBinder.hpp>
 
@@ -110,6 +111,12 @@ namespace
     };
 
     MACH_DEFINE_JSON(MoveOnlyDto, name, age);
+
+    struct UuidDto {
+        mach::uuid id;
+    };
+
+    MACH_DEFINE_JSON(UuidDto, id);
 
     // -------------------------------------------------------------------------
     // Server
@@ -529,6 +536,40 @@ TEST_CASE("BodyBinder supports structured object binding") {
 
         REQUIRE(addresses.size() == 3);
         REQUIRE(addresses.at("home").city == "Gedera");
+    }
+}
+
+// -----------------------------------------------------------------------------
+// UUID binding
+// -----------------------------------------------------------------------------
+
+TEST_CASE("BodyBinder supports UUID fields") {
+    mach::detail::binding::RequestBinder binder;
+
+    SECTION("Valid UUID") {
+        auto context = makeJsonContext(R"({"id":"3EA0B3B7-0CC3-4A9C-BC6E-4F85C8619573"})");
+
+        const auto dto = binder.bind<UuidDto>(context.request);
+
+        REQUIRE(dto.id.toString() == "3ea0b3b7-0cc3-4a9c-bc6e-4f85c8619573");
+    }
+
+    SECTION("Malformed UUID") {
+        auto context = makeJsonContext(R"({"id":"invalid"})");
+
+        REQUIRE_THROWS(binder.bind<UuidDto>(context.request));
+    }
+
+    SECTION("Incorrect JSON type") {
+        auto context = makeJsonContext(R"({"id":42})");
+
+        REQUIRE_THROWS(binder.bind<UuidDto>(context.request));
+    }
+
+    SECTION("Missing UUID field") {
+        auto context = makeJsonContext(R"({})");
+
+        REQUIRE_THROWS(binder.bind<UuidDto>(context.request));
     }
 }
 
