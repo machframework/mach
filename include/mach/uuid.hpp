@@ -115,6 +115,22 @@ namespace mach
         [[nodiscard]] constexpr UuidVariant variant() const noexcept;
 
         /**
+         * Checks whether the given string represents a valid UUID.
+         *
+         * Accepts uppercase and lowercase hexadecimal characters,
+         * with or without hyphens and enclosing braces.
+         * Validation is independent of the UUID version and variant.
+         *
+         * @param value The string to validate.
+         *
+         * @return true if the string represents a valid UUID;
+         *         otherwise, false.
+         *
+         * @thread_safety This function is thread-safe.
+         */
+        [[nodiscard]] static bool isValid(std::string_view value) noexcept;
+
+        /**
          * Parses a UUID from its string representation.
          * Accepts case-insensitive hexadecimal digits, with or without
          * hyphens and optional surrounding braces.

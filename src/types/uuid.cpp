@@ -36,6 +36,42 @@ namespace mach
         return uuid{ toBytes(generator()) };
     }
 
+    bool uuid::isValid(std::string_view value) noexcept {
+        if (value.empty()) {
+            return false;
+        }
+
+        if (value.front() == '{') {
+            if (value.size() < 2 || value.back() != '}') {
+                return false;
+            }
+
+            value.remove_prefix(1);
+            value.remove_suffix(1);
+        }
+
+        if (value.size() == 32) {
+            std::ptrdiff_t pos;
+            boost::uuids::from_chars_error error;
+
+            boost::uuids::string_generator generator;
+            (void)generator(value.begin(), value.end(), pos, error);
+
+            return error == boost::uuids::from_chars_error::none;
+        }
+
+        if (value.size() != 36) {
+            return false;
+        }
+
+        boost::uuids::uuid result;
+
+        const auto end = value.data() + value.size();
+        const auto parsed = boost::uuids::from_chars(value.data(), end, result);
+
+        return static_cast<bool>(parsed) && parsed.ptr == end;
+    }
+
     uuid uuid::parse(std::string_view value)
     {
         boost::uuids::string_generator generator;

@@ -564,6 +564,52 @@ TEST_CASE("UUID supports JSON collections and get_to", "[uuid]") {
     }
 }
 
+TEST_CASE("UUID validates textual representations", "[uuid]") {
+    SECTION("Valid representations") {
+        constexpr std::array<std::string_view, 10> inputs{
+            "550e8400-e29b-41d4-a716-446655440000",
+            "550E8400-E29B-41D4-A716-446655440000",
+            "550e8400-E29B-41d4-A716-446655440000",
+            "550e8400e29b41d4a716446655440000",
+            "550E8400E29B41D4A716446655440000",
+            "{550e8400-e29b-41d4-a716-446655440000}",
+            "{550e8400e29b41d4a716446655440000}",
+            "00000000-0000-0000-0000-000000000000",
+            "ffffffff-ffff-ffff-ffff-ffffffffffff",
+            "550e8400-e29b-f1d4-a716-446655440000"};
+
+        for (const auto input : inputs) {
+            CAPTURE(input);
+            REQUIRE(mach::uuid::isValid(input));
+        }
+    }
+
+    SECTION("Invalid representations") {
+        constexpr std::array<std::string_view, 16> inputs{
+            "",
+            " ",
+            "invalid",
+            "g50e8400-e29b-41d4-a716-446655440000",
+            "550e8400-e29b-41d4-a716-44665544000g",
+            "550e8400-e29b-41d4-a716-44665544000",
+            "550e8400-e29b-41d4-a716-4466554400000",
+            "550e8400_e29b-41d4-a716-446655440000",
+            "550e8400e29b41d4a71644665544000",
+            "{550e8400-e29b-41d4-a716-446655440000",
+            "550e8400-e29b-41d4-a716-446655440000}",
+            " 550e8400-e29b-41d4-a716-446655440000",
+            "550e8400-e29b-41d4-a716-446655440000 ",
+            "550e8400-e29b-41d4-a716-446655440000x",
+            "{}",
+            "{550e8400e29b41d4a71644665544000g}"};
+
+        for (const auto input : inputs) {
+            CAPTURE(input);
+            REQUIRE_FALSE(mach::uuid::isValid(input));
+        }
+    }
+}
+
 namespace
 {
     static_assert(sizeof(mach::uuid) == 16);
@@ -607,4 +653,5 @@ namespace
     static_assert(noexcept(mach::uuid{}.variant()));
     static_assert(noexcept(mach::uuid{}.isNil()));
     static_assert(noexcept(mach::uuid{}.isMax()));
+    static_assert(noexcept(mach::uuid::isValid(std::string_view{})));
 }
