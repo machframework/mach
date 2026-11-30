@@ -7,7 +7,8 @@ namespace mach::detail::routing
 {
     enum class RouteConstraint {
         Int,
-        String
+        String,
+        Uuid,
     };
 
     std::string_view toString(RouteConstraint constraint);
