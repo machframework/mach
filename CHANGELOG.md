@@ -23,6 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add authentication scheme and Bearer token inspection to `Request`.
 - Add `setAttachment()` and `setInline()` to `Response`, with UTF-8 filename support, ASCII fallback generation, and filename validation.
 - Add automated cross-platform regression testing through GitHub Actions.
+- Add first-class UUID support through `mach::uuid`, including v4 and v7 generation, parsing, validation, comparison, hashing, and JSON serialization and deserialization.
+- Add support for UUIDs in route and query parameter binding.
+- Support custom types in string conversion and parameter binding through a static `tryParse()` method returning `std::optional<T>`.
+- Add UUID route constraints through the `{name:uuid}` syntax.
 
 ### Changed
 
@@ -58,10 +62,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Mach CLI for project creation, code generation, building, and running applications.
 - Windows and Ubuntu installation packages.
 - Documentation, examples, and performance benchmarks.
-- Add first-class UUID support through `mach::uuid`, including v4 and v7 generation, parsing, validation, comparison, hashing, and JSON serialization and deserialization.
-- Add support for UUIDs in route and query parameter binding.
-- Support custom types in string conversion and parameter binding through a static `tryParse()` method returning `std::optional<T>`.
-- Add UUID route constraints through the `{name:uuid}` syntax.
 
 [Unreleased]: https://github.com/machframework/mach/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/machframework/mach/releases/tag/v1.0.0
