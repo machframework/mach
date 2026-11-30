@@ -29,6 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Strengthen HTTP media type and charset parsing, including validation of malformed and duplicate charset parameters.
 - Simplify the CMake testing infrastructure and eliminate redundant test registrations while preserving existing test coverage.
 - Change `AppOptions::port` and the parameter type of `AppBuilder::port()` from `std::uint16_t` to `std::uint32_t`.
+- Increase the minimum supported Boost version to 1.91.0 and update the fallback version to 1.92.0.
+- Enforce C++20 consistently across the framework and fetched dependencies.
 
 ### Deprecated
 
@@ -56,6 +58,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Mach CLI for project creation, code generation, building, and running applications.
 - Windows and Ubuntu installation packages.
 - Documentation, examples, and performance benchmarks.
+- Add first-class UUID support through `mach::uuid`, including v4 and v7 generation, parsing, validation, comparison, hashing, and JSON serialization and deserialization.
+- Add support for UUIDs in route and query parameter binding.
+- Support custom types in string conversion and parameter binding through a static `tryParse()` method returning `std::optional<T>`.
+- Add UUID route constraints through the `{name:uuid}` syntax.
 
 [Unreleased]: https://github.com/machframework/mach/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/machframework/mach/releases/tag/v1.0.0
