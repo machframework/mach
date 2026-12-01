@@ -7,6 +7,10 @@ project(
     LANGUAGES CXX
 )
 
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
@@ -81,6 +85,8 @@ add_library(mach
     src/csrf/CsrfBuilder.cpp
 
     src/results/Results.cpp
+
+    src/types/uuid.cpp
 )
 
 set_target_properties(mach PROPERTIES

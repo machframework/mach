@@ -16,6 +16,7 @@
 #include <mach/Json.hpp>
 #include <mach/Reply.hpp>
 #include <mach/results/Results.hpp>
+#include <mach/uuid.hpp>
 
 #include <mach/binding/Body.hpp>
 #include <mach/binding/Param.hpp>
@@ -33,6 +34,18 @@ namespace
     };
 
     MACH_DEFINE_JSON(UserDto, name, age);
+
+    struct CustomId {
+        int value;
+
+        static std::optional<CustomId> tryParse(std::string_view input) noexcept {
+            if (input == "custom-42") {
+                return CustomId{42};
+            }
+
+            return std::nullopt;
+        }
+    };
 
     template <typename Wrapper, typename Value>
     constexpr bool hasReadOnlyAccess =
@@ -201,6 +214,20 @@ namespace
 
             m_app.mapPost("/explicit/legacy", [](UserDto user) {
                 return mach::ok(user.name);
+            });
+
+            m_app.mapGet("/explicit/param/uuid/{id}", [](mach::Param<mach::uuid, "id"> id) {
+                return mach::ok(id->toString());
+            });
+
+            m_app.mapGet(
+                "/explicit/query/uuid",
+                [](mach::Query<std::optional<mach::uuid>, "id"> id) {
+                    return mach::ok(id->has_value() ? id->value().toString() : std::string("none"));
+                });
+
+            m_app.mapGet("/explicit/param/custom/{id}", [](mach::Param<CustomId, "id"> id) {
+                return mach::ok(id->value);
             });
         }
 
@@ -404,6 +431,62 @@ TEST_CASE("Minimal API explicit bindings coexist with Context references") {
         const auto response = client().get("/explicit/context/last/42");
         REQUIRE(response.statusCode() == 200);
         REQUIRE(response.body() == "42:42");
+    }
+}
+
+TEST_CASE("Minimal API supports UUID parameter binding") {
+    ensureServerRunning();
+
+    SECTION("Valid route parameter") {
+        const auto response =
+            client().get("/explicit/param/uuid/3EA0B3B7-0CC3-4A9C-BC6E-4F85C8619573");
+
+        REQUIRE(response.statusCode() == 200);
+        REQUIRE(response.body() == "3ea0b3b7-0cc3-4a9c-bc6e-4f85c8619573");
+    }
+
+    SECTION("Invalid route parameter") {
+        const auto response = client().get("/explicit/param/uuid/invalid");
+
+        REQUIRE(response.statusCode() == 400);
+    }
+
+    SECTION("Present optional query parameter") {
+        const auto response =
+            client().get("/explicit/query/uuid?id=3EA0B3B7-0CC3-4A9C-BC6E-4F85C8619573");
+
+        REQUIRE(response.statusCode() == 200);
+        REQUIRE(response.body() == "3ea0b3b7-0cc3-4a9c-bc6e-4f85c8619573");
+    }
+
+    SECTION("Missing optional query parameter") {
+        const auto response = client().get("/explicit/query/uuid");
+
+        REQUIRE(response.statusCode() == 200);
+        REQUIRE(response.body() == "none");
+    }
+
+    SECTION("Invalid optional query parameter") {
+        const auto response = client().get("/explicit/query/uuid?id=invalid");
+
+        REQUIRE(response.statusCode() == 400);
+    }
+}
+
+TEST_CASE("Minimal API supports custom tryParse-based parameter binding") {
+    ensureServerRunning();
+
+    SECTION("Valid custom value") {
+        const auto response = client().get("/explicit/param/custom/custom-42");
+
+        REQUIRE(response.statusCode() == 200);
+        REQUIRE(response.body() == "42");
+    }
+
+    SECTION("Invalid custom value") {
+        const auto response = client().get("/explicit/param/custom/invalid");
+
+        REQUIRE(response.statusCode() == 400);
     }
 }
 

@@ -23,7 +23,8 @@ namespace mach::detail::binding
         if constexpr (detail::traits::isOptional_v<T>) {
             return T{convertBindingValue<typename T::value_type>(value)};
         } else if constexpr (
-            std::same_as<T, std::string> || std::integral<T> || std::floating_point<T>
+            std::same_as<T, std::string> || std::integral<T> || std::floating_point<T> ||
+            detail::traits::TryParsable<T>
         ) {
             return mach::fromString<T>(value);
         } else {

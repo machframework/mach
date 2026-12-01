@@ -2,7 +2,7 @@ include(FetchContent)
 
 set(MACH_CAN_INSTALL ON)
 
-find_package(Boost 1.91.0 CONFIG QUIET)
+find_package(Boost 1.91.0 CONFIG QUIET COMPONENTS uuid)
 
 if(NOT Boost_FOUND)
     set(MACH_CAN_INSTALL OFF)

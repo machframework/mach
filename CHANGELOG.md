@@ -23,12 +23,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add authentication scheme and Bearer token inspection to `Request`.
 - Add `setAttachment()` and `setInline()` to `Response`, with UTF-8 filename support, ASCII fallback generation, and filename validation.
 - Add automated cross-platform regression testing through GitHub Actions.
+- Add first-class UUID support through `mach::uuid`, including v4 and v7 generation, parsing, validation, comparison, hashing, and JSON serialization and deserialization.
+- Add support for UUIDs in route and query parameter binding.
+- Support custom types in string conversion and parameter binding through a static `tryParse()` method returning `std::optional<T>`.
+- Add UUID route constraints through the `{name:uuid}` syntax.
 
 ### Changed
 
 - Strengthen HTTP media type and charset parsing, including validation of malformed and duplicate charset parameters.
 - Simplify the CMake testing infrastructure and eliminate redundant test registrations while preserving existing test coverage.
 - Change `AppOptions::port` and the parameter type of `AppBuilder::port()` from `std::uint16_t` to `std::uint32_t`.
+- Increase the minimum supported Boost version to 1.91.0 and update the fallback version to 1.92.0.
+- Enforce C++20 consistently across the framework and fetched dependencies.
 
 ### Deprecated
 
