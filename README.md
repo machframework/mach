@@ -29,10 +29,10 @@ The Mach CLI also requires the Microsoft Visual C++ Redistributable.
 Install the latest Mach `.deb` package:
 
 ```bash
-sudo apt install ./mach-1.0.0-amd64.deb
+sudo apt install ./mach-1.1.0-amd64.deb
 ```
 
-Mach v1.0 supports **Ubuntu with GCC**.
+Mach v1.1.0 supports **Ubuntu 24.04 and later** with **GCC 13.3+ or Clang 17.0.6+**.
 
 To build Mach applications, install the required development tools:
 
