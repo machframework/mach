@@ -17,6 +17,8 @@
 
 #include <mach/Json.hpp>
 
+#include <mach/uuid.hpp>
+
 #include <mach/Reply.hpp>
 #include <mach/results/Results.hpp>
 
