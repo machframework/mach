@@ -3,6 +3,8 @@
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-blue)
 [![GitHub Release](https://img.shields.io/github/v/release/machframework/mach)](https://github.com/machframework/mach/releases/latest)
 [![License](https://img.shields.io/github/license/machframework/mach)](https://github.com/machframework/mach/blob/main/LICENSE)
+[![Windows CI](https://github.com/machframework/mach/actions/workflows/ci-windows.yml/badge.svg?branch=main)](https://github.com/machframework/mach/actions/workflows/ci-windows.yml)
+[![Linux CI](https://github.com/machframework/mach/actions/workflows/ci-linux.yml/badge.svg?branch=main)](https://github.com/machframework/mach/actions/workflows/ci-linux.yml)
 
 A modern C++ web framework.
 
@@ -10,16 +12,18 @@ Mach is a fast, lightweight web framework for building HTTP APIs in modern C++. 
 
 ## Installation
 
+Download the latest installation packages from the [GitHub Releases](https://github.com/machframework/mach/releases/latest) page.
+
 ### Windows
 
 Download and run the latest Mach `.msi` installer.
 
-Mach v1.0 supports **Windows with MSVC**.
+Mach supports **Windows 10 and later (x64)** with **MSVC**.
 
 To build Mach applications, you will need:
 
-- CMake
-- MSVC C++ Build Tools
+- CMake 3.20 or later
+- MSVC C++ Build Tools with C++20 support
 - Windows SDK
 
 The Mach CLI also requires the Microsoft Visual C++ Redistributable.
@@ -29,10 +33,10 @@ The Mach CLI also requires the Microsoft Visual C++ Redistributable.
 Install the latest Mach `.deb` package:
 
 ```bash
-sudo apt install ./mach-1.1.0-amd64.deb
+sudo apt install ./mach_1.1.0_amd64.deb
 ```
 
-Mach v1.1.0 supports **Ubuntu 24.04 and later** with **GCC 13.3+ or Clang 17.0.6+**.
+Mach supports **Ubuntu 24.04 and later (x64)** with **GCC 13.3+ or Clang 17.0.6+**.
 
 To build Mach applications, install the required development tools:
 
@@ -41,7 +45,9 @@ sudo apt update
 sudo apt install build-essential cmake
 ```
 
-See the [Installation Guide](https://machframework.dev/getting-started/installation) for detailed installation instructions.
+SHA-256 checksums are provided alongside the installation packages for integrity verification.
+
+See the [Installation Guide](https://machframework.dev/getting-started/installation/) for detailed installation instructions.
 
 ## Quick Start
 
@@ -77,25 +83,32 @@ int main() {
 
 ## Features
 
-- Fast HTTP server built for modern C++
+- High-performance HTTP server built for modern C++
 - Minimal APIs and controllers
-- Route parameters and query parameters
-- JSON request binding and serialization
+- Flexible routing with typed route constraints
+- Automatic request binding from bodies, route parameters, and query parameters
+- JSON serialization and deserialization
+- First-class UUID support
+- Comprehensive HTTP request and response convenience APIs
+- Configurable HTTP request limits
+- SI and IEC byte-size literals
 - Declarative request validation
 - Middleware
 - CORS and CSRF protection
 - Centralized error handling
-- Application configuration
+- Fluent application configuration
 - Built-in logging
 - CMake integration
 - Command-line tooling for creating, building, and running projects
 
 ## Platforms
 
-| Platform | Toolchain | Support   |
-| -------- | --------- | --------- |
-| Windows  | MSVC      | Supported |
-| Ubuntu   | GCC       | Supported |
+| Platform | Toolchain  | Support   |
+| -------- | ---------- | --------- |
+| Windows  | MSVC       | Supported |
+| Ubuntu   | GCC, Clang | Supported |
+
+Mach is continuously tested across supported platforms and toolchains through GitHub Actions.
 
 Additional platforms and toolchains may be supported in future releases.
 
@@ -109,7 +122,23 @@ Full documentation, guides, tutorials, and the API reference are available at:
 
 Mach is designed to provide high HTTP throughput while keeping its API simple and expressive.
 
-See the [benchmarks](https://machframework.dev/benchmarks) for results and methodology.
+Mach v1.1.0 achieves:
+
+- **300,000+ requests per second** in peak benchmark measurements.
+- **250,000+ requests per second** in median throughput across all seven standard framework benchmark workloads.
+- Improved throughput, average latency, and p99 latency across all seven standard workloads compared with Mach v1.0.0.
+
+Results are workload- and environment-dependent.
+
+See the [Benchmarks](https://machframework.dev/benchmarks/) documentation for detailed results, methodology, benchmark environment, and limitations.
+
+## Contributing
+
+Contributions, feedback, and ideas are welcome.
+
+- See the [Contributing Guidelines](CONTRIBUTING.md) to get started.
+- Report bugs and suggest features through [GitHub Issues](https://github.com/machframework/mach/issues).
+- Ask questions and share ideas in [GitHub Discussions](https://github.com/machframework/mach/discussions).
 
 ## License
 
