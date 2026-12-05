@@ -255,6 +255,9 @@ namespace mach::detail::routing
             if (satisfiesConstraint(segmentKey, RouteConstraint::Int)) {
                 constraint = RouteConstraint::Int;
             }
+            else if (satisfiesConstraint(segmentKey, RouteConstraint::Uuid)) {
+                constraint = RouteConstraint::Uuid;
+            }
 
             const RouteNode* childNode = nullptr;
 

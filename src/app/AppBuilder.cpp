@@ -1,10 +1,12 @@
 #include <mach/AppBuilder.hpp>
 
 #include <stdexcept>
+#include <cstdint>
 
 #include <mach/Logger.hpp>
+#include <mach/diagnostics/TerminateHandler.hpp>
 
-#include <mach/detail/binding/BodyBinder.hpp>
+#include <mach/detail/binding/RequestBinder.hpp>
 #include <mach/detail/cors/CorsOptions.hpp>
 #include <mach/detail/exceptions/ExceptionMiddleware.hpp>
 #include <mach/detail/routing/Router.hpp>
@@ -26,7 +28,7 @@ namespace
         }
     }
 
-    void validatePort(std::int32_t port) {
+    void validatePort(std::uint32_t port) {
         if (port < 1 || port > 65535) {
             throw std::invalid_argument("Invalid port. Port must be between 1 and 65535.");
         }
@@ -79,7 +81,7 @@ namespace mach
         return *this;
     }
 
-    AppBuilder& AppBuilder::port(std::uint16_t value) {
+    AppBuilder& AppBuilder::port(std::uint32_t value) {
         m_appOptions.port = value;
         return *this;
     }
@@ -106,6 +108,11 @@ namespace mach
 
     AppBuilder& AppBuilder::maxRequestTargetSize(std::size_t value) {
         m_appOptions.maxRequestTargetSize = value;
+        return *this;
+    }
+
+    AppBuilder& AppBuilder::installTerminateHandler(bool enabled) {
+        m_installTerminateHandler = enabled;
         return *this;
     }
 
@@ -140,7 +147,7 @@ namespace mach
             std::move(loggerInstance),
             detail::di::ServiceAccess::User);
 
-        m_container.addService<detail::binding::BodyBinder>(
+        m_container.addService<detail::binding::RequestBinder>(
             detail::di::ServiceLifetime::Singleton,
             detail::di::ServiceAccess::Internal);
 
@@ -173,6 +180,10 @@ namespace mach
         // map controllers
         for (const auto& mapper : m_controllerMappers) {
             mapper(app);
+        }
+
+        if (m_installTerminateHandler) {
+            mach::installTerminateHandler();
         }
 
         return std::move(app);

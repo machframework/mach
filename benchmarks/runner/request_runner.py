@@ -1,48 +1,27 @@
-import csv
-import os
-import re
-import signal
-import socket
-import subprocess
 import time
 from datetime import datetime
-from pathlib import Path
+
+from common import (
+    BASE_URL,
+    SCRIPTS_DIR,
+    parse_args,
+    resolve_server_binary,
+    validate_wrk,
+    start_server,
+    wait_for_server,
+    stop_server,
+    run_wrk,
+    parse_wrk,
+    get_git_commit,
+    append_csv,
+)
 
 # ---------------- CONFIG ----------------
 
-ROOT = Path(__file__).resolve().parents[2]
-
-BASE_URL = "http://127.0.0.1:3143"
-
-SERVER_NAME = (
-    "RequestBenchmarks.exe"
-    if os.name == "nt"
-    else "RequestBenchmarks"
-)
-
-SERVER_BIN = (
-    ROOT
-    / "build"
-    / "release"
-    / "benchmarks"
-    / SERVER_NAME
-)
-
-CSV_PATH = (
-    ROOT
-    / "benchmarks"
-    / "results"
-    / "request_wrk_results.csv"
-)
-
-SCRIPTS = (
-    ROOT
-    / "benchmarks"
-    / "scripts"
-    / "request"
-)
+SCRIPTS = SCRIPTS_DIR / "request"
 
 DURATION = "30s"
+BETWEEN_RUNS_SECONDS = 2
 
 TEST_CONFIGS = [
     (1, 1),
@@ -94,84 +73,34 @@ BENCHMARKS = [
     },
 ]
 
-RPS_RE = re.compile(r"Requests/sec:\s+([0-9.]+)")
-
-LATENCY_RE = re.compile(
-    r"Latency\s+"
-    r"([0-9.]+(?:ns|us|ms|s))\s+"
-    r"([0-9.]+(?:ns|us|ms|s))\s+"
-    r"([0-9.]+(?:ns|us|ms|s))"
-)
-
-REQUESTS_RE = re.compile(r"(\d+)\s+requests in")
-
-TRANSFER_RE = re.compile(
-    r"Transfer/sec:\s+([0-9.]+\w+)"
-)
-
-
-# ---------------- SERVER CONTROL ----------------
-
-def start_server():
-    if not SERVER_BIN.is_file():
-        raise FileNotFoundError(
-            f"Request benchmark executable not found: {SERVER_BIN}"
-        )
-
-    print(
-        f"[INFO] Starting request benchmark server: {SERVER_BIN}"
-    )
-
-    return subprocess.Popen(
-        [str(SERVER_BIN)],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-
-
-def wait_for_server():
-    print("[INFO] Waiting for server...")
-
-    for _ in range(100):
-        try:
-            with socket.create_connection(
-                ("127.0.0.1", 3143),
-                timeout=0.1,
-            ):
-                return
-        except OSError:
-            time.sleep(0.1)
-
-    raise RuntimeError("Server did not become ready")
-
-
-def stop_server(proc):
-    print("[INFO] Stopping server...")
-
-    try:
-        os.kill(proc.pid, signal.SIGTERM)
-        proc.wait(timeout=5)
-    except Exception:
-        proc.kill()
-
-
-# ---------------- METADATA ----------------
-
-def get_git_commit():
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=ROOT,
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except Exception:
-        return "unknown"
+RESULT_FIELDS = [
+    "session_id",
+    "timestamp",
+    "git_commit",
+    "benchmark",
+    "path",
+    "threads",
+    "connections",
+    "duration",
+    "rps",
+    "avg_latency_us",
+    "latency_stdev_us",
+    "max_latency_us",
+    "p50_latency_us",
+    "p75_latency_us",
+    "p90_latency_us",
+    "p99_latency_us",
+    "requests",
+    "transfer_per_sec",
+    "socket_errors",
+    "non_2xx_3xx",
+]
 
 
 # ---------------- WRK ----------------
 
-def run_wrk(benchmark, threads, connections):
+
+def wrk_command(benchmark, threads, connections):
     cmd = [
         "wrk",
         "-t", str(threads),
@@ -180,202 +109,133 @@ def run_wrk(benchmark, threads, connections):
     ]
 
     for header in benchmark.get("headers", []):
-        cmd.extend([
-            "-H",
-            header,
-        ])
+        cmd.extend(["-H", header])
 
     script_name = benchmark.get("script")
 
     if script_name:
-        script_path = SCRIPTS / script_name
-
-        if not script_path.is_file():
-            raise FileNotFoundError(
-                f"wrk script not found: {script_path}"
-            )
-
         cmd.extend([
             "-s",
-            str(script_path),
+            str(SCRIPTS / script_name),
         ])
 
-    cmd.append(
-        BASE_URL + benchmark["route"]
-    )
+    cmd.append(BASE_URL + benchmark["route"])
 
-    print()
-    print(
-        f"[INFO] Running wrk: "
-        f"benchmark={benchmark['name']}, "
-        f"t={threads}, "
-        f"c={connections}, "
-        f"d={DURATION}"
-    )
-
-    result = subprocess.run(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-
-    return result.stdout
-
-
-# ---------------- PARSING ----------------
-
-def parse_wrk(output):
-    print(output)
-
-    rps_match = RPS_RE.search(output)
-    latency_match = LATENCY_RE.search(output)
-    requests_match = REQUESTS_RE.search(output)
-    transfer_match = TRANSFER_RE.search(output)
-
-    if not rps_match or not latency_match:
-        raise RuntimeError(
-            f"Failed to parse wrk output:\n{output}"
-        )
-
-    return {
-        "rps": float(
-            rps_match.group(1)
-        ),
-        "avg_latency": latency_match.group(1),
-        "latency_stdev": latency_match.group(2),
-        "max_latency": latency_match.group(3),
-        "requests": (
-            int(requests_match.group(1))
-            if requests_match
-            else None
-        ),
-        "transfer_per_sec": (
-            transfer_match.group(1)
-            if transfer_match
-            else ""
-        ),
-    }
-
-
-# ---------------- CSV ----------------
-
-def prepare_csv():
-    CSV_PATH.parent.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
-
-    if CSV_PATH.is_dir():
-        raise RuntimeError(
-            f"CSV path is a directory, not a file: {CSV_PATH}"
-        )
-
-
-def write_session_header():
-    prepare_csv()
-
-    file_exists = (
-        CSV_PATH.exists()
-        and CSV_PATH.stat().st_size > 0
-    )
-
-    with CSV_PATH.open(
-        "a",
-        newline="",
-    ) as csvfile:
-        writer = csv.writer(csvfile)
-
-        if not file_exists:
-            writer.writerow([
-                "Timestamp",
-                "Commit",
-                "Benchmark",
-                "Route",
-                "Threads",
-                "Connections",
-                "Duration",
-                "Requests",
-                "Requests/sec",
-                "Avg latency",
-                "Latency stdev",
-                "Max latency",
-                "Transfer/sec",
-            ])
-
-
-def write_row(row):
-    with CSV_PATH.open(
-        "a",
-        newline="",
-    ) as csvfile:
-        writer = csv.writer(csvfile)
-        writer.writerow(row)
+    return cmd
 
 
 # ---------------- MAIN ----------------
 
-def main():
-    write_session_header()
 
-    commit = get_git_commit()
-    timestamp = datetime.now().isoformat(
-        timespec="seconds"
+def main():
+    args = parse_args("Mach request benchmark")
+
+    validate_wrk()
+
+    server_bin = resolve_server_binary(
+        args.build_dir,
+        "RequestBenchmarks",
     )
 
-    server = start_server()
+    output_file = (
+        args.output_dir / "request_wrk_results.csv"
+    )
+
+    for benchmark in BENCHMARKS:
+        script_name = benchmark.get("script")
+
+        if script_name:
+            script = SCRIPTS / script_name
+
+            if not script.is_file():
+                raise FileNotFoundError(
+                    f"wrk script not found: {script}"
+                )
+
+    commit = get_git_commit()
+    session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    print("Mach request benchmark")
+    print(f"Session ID:    {session_id}")
+    print(f"Git commit:    {commit}")
+    print(f"Duration:      {DURATION}")
+    print(f"Server binary: {server_bin}")
+    print(f"Benchmarks:    {len(BENCHMARKS)}")
+    print(f"Test configs:  {len(TEST_CONFIGS)}")
+    print(f"Total runs:    {len(BENCHMARKS) * len(TEST_CONFIGS)}")
+
+    server = start_server(server_bin)
 
     try:
-        wait_for_server()
+        wait_for_server(server)
 
         for benchmark in BENCHMARKS:
+            print()
+            print("=" * 72)
+            print(
+                f"BENCHMARK: {benchmark['name']} "
+                f"({benchmark['route']})"
+            )
+            print("=" * 72)
+
             for threads, connections in TEST_CONFIGS:
-                output = run_wrk(
-                    benchmark,
-                    threads,
-                    connections,
+                print()
+                print(
+                    f"[INFO] Running benchmark: "
+                    f"t={threads}, "
+                    f"c={connections}, "
+                    f"d={DURATION}"
                 )
+
+                output = run_wrk(
+                    wrk_command(
+                        benchmark,
+                        threads,
+                        connections,
+                    )
+                )
+
+                if server.poll() is not None:
+                    raise RuntimeError(
+                        f"Benchmark server exited with code "
+                        f"{server.returncode}"
+                    )
 
                 parsed = parse_wrk(output)
 
-                write_row([
-                    timestamp,
-                    commit,
-                    benchmark["name"],
-                    benchmark["route"],
-                    threads,
-                    connections,
-                    DURATION,
-                    parsed["requests"],
-                    parsed["rps"],
-                    parsed["avg_latency"],
-                    parsed["latency_stdev"],
-                    parsed["max_latency"],
-                    parsed["transfer_per_sec"],
-                ])
+                append_csv(output_file, RESULT_FIELDS, {
+                    "session_id": session_id,
+                    "timestamp": datetime.now().isoformat(
+                        timespec="seconds"
+                    ),
+                    "git_commit": commit,
+                    "benchmark": benchmark["name"],
+                    "path": benchmark["route"],
+                    "threads": threads,
+                    "connections": connections,
+                    "duration": DURATION,
+                    **parsed,
+                })
 
                 print(
                     f"[RESULT] "
                     f"{benchmark['name']} "
                     f"t={threads}, "
                     f"c={connections}, "
-                    f"rps={parsed['rps']}, "
-                    f"avg={parsed['avg_latency']}, "
-                    f"max={parsed['max_latency']}"
+                    f"rps={parsed['rps']:.2f}, "
+                    f"avg={parsed['avg_latency_us']:.2f}us, "
+                    f"max={parsed['max_latency_us']:.2f}us, "
+                    f"socket_errors={parsed['socket_errors']}, "
+                    f"non_2xx_3xx={parsed['non_2xx_3xx']}"
                 )
 
-                time.sleep(2)
-
-        print()
-        print(
-            f"Results written to: {CSV_PATH}"
-        )
+                time.sleep(BETWEEN_RUNS_SECONDS)
 
     finally:
         stop_server(server)
 
+    print(f"\n[INFO] Results written to: {output_file}")
+
 
 if __name__ == "__main__":
     main()
-
-

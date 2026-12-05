@@ -68,6 +68,18 @@ namespace
                 context.response.body(std::string(context.request.routeParam("id")));
             });
 
+            app_.mapGet("/documents/{id:uuid}", [](mach::Context& context) {
+                context.response.body(std::string(context.request.routeParam("id")));
+            });
+
+            app_.mapGet("/uuid-precedence/{value}", [](mach::Context& context) {
+                context.response.body("string");
+            });
+
+            app_.mapGet("/uuid-precedence/{value:uuid}", [](mach::Context& context) {
+                context.response.body("uuid");
+            });
+
             app_.mapGet("/get-only", [](mach::Context& context) {
                 context.response.body("GET");
             });
@@ -168,6 +180,11 @@ TEST_CASE("Valid route patterns can be registered") {
         }));
     }
 
+    SECTION("UUID constraint") {
+        REQUIRE_NOTHROW(app.mapGet("/users/{id:uuid}", [](mach::Context&) {
+        }));
+    }
+
     SECTION("Trailing slash") {
         REQUIRE_NOTHROW(app.mapGet("/users/", [](mach::Context&) {
         }));
@@ -206,6 +223,14 @@ TEST_CASE("Compatible routes can coexist") {
         });
 
         REQUIRE_NOTHROW(app.mapGet("/users/{value:int}", [](mach::Context&) {
+        }));
+    }
+
+    SECTION("UUID and integer constraints") {
+        app.mapGet("/users/{value:int}", [](mach::Context&) {
+        });
+
+        REQUIRE_NOTHROW(app.mapGet("/users/{value:uuid}", [](mach::Context&) {
         }));
     }
 }
@@ -548,6 +573,59 @@ TEST_CASE("Integer constraints reject invalid values") {
         const auto response = httpClient().get("/orders/+123");
 
         REQUIRE(response.statusCode() == 404);
+    }
+}
+
+TEST_CASE("UUID constraints match valid UUIDs") {
+    ensureServerRunning();
+
+    SECTION("Canonical UUID") {
+        const auto response = httpClient().get("/documents/550e8400-e29b-41d4-a716-446655440000");
+
+        REQUIRE(response.statusCode() == 200);
+        REQUIRE(response.body() == "550e8400-e29b-41d4-a716-446655440000");
+    }
+
+    SECTION("Hyphenless UUID") {
+        const auto response = httpClient().get("/documents/550e8400e29b41d4a716446655440000");
+
+        REQUIRE(response.statusCode() == 200);
+        REQUIRE(response.body() == "550e8400e29b41d4a716446655440000");
+    }
+}
+
+TEST_CASE("UUID constraints reject invalid values") {
+    ensureServerRunning();
+
+    SECTION("Non-UUID value") {
+        const auto response = httpClient().get("/documents/abc");
+
+        REQUIRE(response.statusCode() == 404);
+    }
+
+    SECTION("Malformed UUID") {
+        const auto response = httpClient().get("/documents/550e8400-e29b-41d4-a716-44665544000g");
+
+        REQUIRE(response.statusCode() == 404);
+    }
+}
+
+TEST_CASE("UUID constraints take precedence over string parameters") {
+    ensureServerRunning();
+
+    SECTION("Valid UUID matches constrained route") {
+        const auto response =
+            httpClient().get("/uuid-precedence/550e8400-e29b-41d4-a716-446655440000");
+
+        REQUIRE(response.statusCode() == 200);
+        REQUIRE(response.body() == "uuid");
+    }
+
+    SECTION("Invalid UUID falls back to string route") {
+        const auto response = httpClient().get("/uuid-precedence/abc");
+
+        REQUIRE(response.statusCode() == 200);
+        REQUIRE(response.body() == "string");
     }
 }
 

@@ -1,12 +1,23 @@
-import csv
-import subprocess
-import re
-from pathlib import Path
+from datetime import datetime
 
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "scripts" / "binding"
+from common import (
+    BASE_URL,
+    SCRIPTS_DIR,
+    parse_args,
+    resolve_server_binary,
+    validate_wrk,
+    start_server,
+    wait_for_server,
+    stop_server,
+    run_wrk,
+    parse_wrk,
+    get_git_commit,
+    append_csv,
+)
 
-SERVER = "http://127.0.0.1:3143"
+# ---------------- CONFIG ----------------
+
+SCRIPTS = SCRIPTS_DIR / "binding"
 
 THREADS = 16
 CONNECTIONS = 100
@@ -19,77 +30,128 @@ BENCHMARKS = [
     ("malformed", "/benchmark/binding/failure", "wrk-malformed.lua"),
 ]
 
-RPS_RE = re.compile(r"Requests/sec:\s+([0-9.]+)")
-LAT_RE = re.compile(r"Latency\s+([0-9.]+\w+)")
-TRANSFER_RE = re.compile(r"Transfer/sec:\s+([0-9.]+\w+)")
+RESULT_FIELDS = [
+    "session_id",
+    "timestamp",
+    "git_commit",
+    "benchmark",
+    "path",
+    "threads",
+    "connections",
+    "duration",
+    "rps",
+    "avg_latency_us",
+    "latency_stdev_us",
+    "max_latency_us",
+    "p50_latency_us",
+    "p75_latency_us",
+    "p90_latency_us",
+    "p99_latency_us",
+    "requests",
+    "transfer_per_sec",
+    "socket_errors",
+    "non_2xx_3xx",
+]
 
 
-def run_wrk(route: str, script: Path):
-    cmd = [
+# ---------------- WRK ----------------
+
+
+def wrk_command(route, script):
+    return [
         "wrk",
         "-t", str(THREADS),
         "-c", str(CONNECTIONS),
         "-d", DURATION,
         "-s", str(script),
-        SERVER + route,
+        BASE_URL + route,
     ]
 
-    print("Running:", " ".join(cmd))
 
-    result = subprocess.run(
-        cmd,
-        capture_output=True,
-        text=True,
-        cwd=SCRIPTS,
-        check=True,
-    )
-
-    output = result.stdout
-    print(output)
-
-    rps = RPS_RE.search(output)
-    latency = LAT_RE.search(output)
-    transfer = TRANSFER_RE.search(output)
-    
-    return {
-        "raw_output": output,
-        "requests_per_sec": rps.group(1) if rps else "",
-        "latency": latency.group(1) if latency else "",
-        "transfer_per_sec": transfer.group(1) if transfer else "",
-    }
+# ---------------- MAIN ----------------
 
 
 def main():
-    output_file = ROOT / "results" / "binding.csv"
-    output_file.parent.mkdir(parents=True, exist_ok=True)
+    args = parse_args("Mach binding benchmark")
 
-    with output_file.open("w", newline="") as csvfile:
-        writer = csv.writer(csvfile)
+    validate_wrk()
 
-        writer.writerow([
-            "Benchmark",
-            "Threads",
-            "Connections",
-            "Duration",
-            "Latency",
-            "Requests/sec",
-            "Transfer/sec",
-        ])
+    server_bin = resolve_server_binary(
+        args.build_dir,
+        "BindingPerformanceBenchmark",
+    )
+
+    output_file = args.output_dir / "binding.csv"
+
+    for _, _, script_name in BENCHMARKS:
+        script = SCRIPTS / script_name
+
+        if not script.is_file():
+            raise FileNotFoundError(
+                f"wrk script not found: {script}"
+            )
+
+    commit = get_git_commit()
+    session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    print("Mach binding benchmark")
+    print(f"Session ID:    {session_id}")
+    print(f"Git commit:    {commit}")
+    print(f"Threads:       {THREADS}")
+    print(f"Connections:   {CONNECTIONS}")
+    print(f"Duration:      {DURATION}")
+    print(f"Server binary: {server_bin}")
+
+    server = start_server(server_bin)
+
+    try:
+        wait_for_server(server)
 
         for name, route, script_name in BENCHMARKS:
-            data = run_wrk(route, SCRIPTS / script_name)
+            print()
+            print("=" * 72)
+            print(f"BENCHMARK: {name} ({route})")
+            print("=" * 72)
 
-            writer.writerow([
-                name,
-                THREADS,
-                CONNECTIONS,
-                DURATION,
-                data["latency"],
-                data["requests_per_sec"],
-                data["transfer_per_sec"],
-            ])
+            output = run_wrk(
+                wrk_command(route, SCRIPTS / script_name),
+                cwd=SCRIPTS,
+            )
 
-    print(f"\nResults written to: {output_file}")
+            if server.poll() is not None:
+                raise RuntimeError(
+                    f"Benchmark server exited with code "
+                    f"{server.returncode}"
+                )
+
+            parsed = parse_wrk(output)
+
+            append_csv(output_file, RESULT_FIELDS, {
+                "session_id": session_id,
+                "timestamp": datetime.now().isoformat(
+                    timespec="seconds"
+                ),
+                "git_commit": commit,
+                "benchmark": name,
+                "path": route,
+                "threads": THREADS,
+                "connections": CONNECTIONS,
+                "duration": DURATION,
+                **parsed,
+            })
+
+            print(
+                f"[RESULT] "
+                f"rps={parsed['rps']:.2f}, "
+                f"avg={parsed['avg_latency_us']:.2f}us, "
+                f"socket_errors={parsed['socket_errors']}, "
+                f"non_2xx_3xx={parsed['non_2xx_3xx']}"
+            )
+
+    finally:
+        stop_server(server)
+
+    print(f"\n[INFO] Results written to: {output_file}")
 
 
 if __name__ == "__main__":
