@@ -672,3 +672,6 @@ wix-extracted/
 # Build instructions
 BUILD_WINDOWS.md
 BUILD_LINUX.md
+
+# Locally generated benchmark results
+/benchmarks/results/local/

@@ -39,5 +39,5 @@ int main() {
         context.response.body("Reached when name isn't 'me'");
     });
 
-    app.run();
+    return app.run();
 }
