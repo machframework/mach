@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-10
+
 ### Added
 
 - Add explicit request binding sources through `Body<T>`, `Param<T, Name>`, and `Query<T, Name>`.
@@ -68,5 +70,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Windows and Ubuntu installation packages.
 - Documentation, examples, and performance benchmarks.
 
-[Unreleased]: https://github.com/machframework/mach/compare/v1.0.0...v1.1.0
+[Unreleased]: https://github.com/machframework/mach/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/machframework/mach/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/machframework/mach/releases/tag/v1.0.0
