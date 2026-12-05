@@ -1,25 +1,24 @@
-import subprocess
 import time
-import csv
-import re
-import os
-import signal
-import socket
-from pathlib import Path
-from datetime import date, datetime
+from datetime import datetime
+
+from common import (
+    BASE_URL,
+    parse_args,
+    resolve_server_binary,
+    validate_wrk,
+    start_server,
+    wait_for_server,
+    stop_server,
+    run_wrk,
+    parse_wrk,
+    get_git_commit,
+    append_csv,
+)
 
 # ---------------- CONFIG ----------------
 
-#env = os.environ.copy()
-#env["MALLOC_ARENA_MAX"] = "2"
-
-ROOT = Path(__file__).resolve().parents[2]
-
-BASE_URL = "http://127.0.0.1:3143"
-
-SERVER_BIN = ROOT / "build" / "benchmarks" / "PipelineBenchmarks"
-
-CSV_PATH = ROOT / "benchmarks" / "results" / "pipeline_stability_wrk_results.csv"
+BETWEEN_PHASES_SECONDS = 5
+BETWEEN_SERVERS_SECONDS = 2
 
 ROUTES = [
     ("controller_static", "/runtime/controller/static"),
@@ -54,294 +53,263 @@ TEST_SETS = [
     },
 ]
 
-# ---------------- SERVER CONTROL ----------------
-
-def start_server():
-    print("[INFO] Starting stability benchmark server...")
-
-    return subprocess.Popen(
-        [str(SERVER_BIN)],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL
-        )
-
-
-def wait_for_server():
-    print("[INFO] Waiting for server...")
-
-    for _ in range(100):
-        try:
-            with socket.create_connection(("127.0.0.1", 3143), timeout=0.1):
-                return
-        except OSError:
-            time.sleep(0.1)
-
-    raise RuntimeError("Server did not become ready")
-
-
-def stop_server(proc):
-    print("[INFO] Stopping server...")
-
-    try:
-        os.kill(proc.pid, signal.SIGTERM)
-        proc.wait(timeout=5)
-    except Exception:
-        proc.kill()
+RESULT_FIELDS = [
+    "session_id",
+    "timestamp",
+    "git_commit",
+    "test_set",
+    "phase",
+    "route_name",
+    "path",
+    "run",
+    "threads",
+    "connections",
+    "duration",
+    "rps",
+    "avg_latency_us",
+    "latency_stdev_us",
+    "max_latency_us",
+    "p50_latency_us",
+    "p75_latency_us",
+    "p90_latency_us",
+    "p99_latency_us",
+    "requests",
+    "transfer_per_sec",
+    "socket_errors",
+    "non_2xx_3xx",
+]
 
 
 # ---------------- WRK ----------------
 
-def run_wrk(threads, connections, duration, path):
-    url = BASE_URL + path
 
-    print(
-        f"[INFO] Running wrk: "
-        f"t={threads}, c={connections}, d={duration}, path={path}"
-    )
-
-    cmd = [
+def wrk_command(threads, connections, duration, path):
+    return [
         "wrk",
         "-t", str(threads),
         "-c", str(connections),
         "-d", duration,
-        url
+        BASE_URL + path,
     ]
-
-    result = subprocess.run(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True
-    )
-
-    return result.stdout
-
-
-# ---------------- PARSING ----------------
-
-def to_us(value_with_unit):
-    match = re.match(r"([0-9.]+)([a-z]+)", value_with_unit)
-
-    if not match:
-        raise ValueError(f"Bad latency format: {value_with_unit}")
-
-    val, unit = match.groups()
-    val = float(val)
-
-    if unit == "ms":
-        return val * 1000
-
-    if unit == "us":
-        return val
-
-    if unit == "s":
-        return val * 1_000_000
-
-    return val
-
-
-def parse_wrk(output):
-    print(output)
-
-    rps = None
-    avg = None
-    max_lat = None
-    requests = None
-    transfer = None
-
-    for line in output.splitlines():
-        line = line.strip()
-
-        if "Requests/sec:" in line:
-            rps = float(line.split()[-1])
-
-        elif "Transfer/sec:" in line:
-            transfer = line.split()[-1]
-
-        elif line.startswith("Latency"):
-            parts = line.split()
-            avg = parts[1]
-            max_lat = parts[3]
-
-        elif "requests in" in line:
-            match = re.search(r"(\d+)\s+requests in", line)
-            if match:
-                requests = int(match.group(1))
-
-    if rps is None or avg is None or max_lat is None:
-        raise RuntimeError(f"Failed to parse wrk output:\n{output}")
-
-    return {
-        "rps": rps,
-        "avg_latency_us": to_us(avg),
-        "max_latency_us": to_us(max_lat),
-        "requests": requests,
-        "transfer_per_sec": transfer,
-    }
-
-
-# ---------------- CSV ----------------
-
-def get_git_commit():
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=ROOT,
-            text=True
-        ).strip()
-    except Exception:
-        return "unknown"
-
-
-def write_session_header():
-    CSV_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    file_exists = CSV_PATH.exists()
-
-    with open(CSV_PATH, "a", newline="") as f:
-        writer = csv.writer(f)
-
-        writer.writerow([])
-        writer.writerow([
-            "SESSION START",
-            datetime.now().isoformat(timespec="seconds"),
-            get_git_commit()
-        ])
-
-        if not file_exists:
-            writer.writerow([
-                "date",
-                "timestamp",
-                "test_set",
-                "phase",
-                "route_name",
-                "path",
-                "threads",
-                "connections",
-                "duration",
-                "rps",
-                "avg_latency_us",
-                "max_latency_us",
-                "requests",
-                "transfer_per_sec"
-            ])
-
-
-def write_row(row):
-    CSV_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    with open(CSV_PATH, "a", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(row)
 
 
 # ---------------- RUNNERS ----------------
 
-def run_single_server_test(route_name, path, test):
-    server = start_server()
+
+def run_phase(
+    server,
+    output_file,
+    session_id,
+    commit,
+    route_name,
+    path,
+    test_name,
+    run_number,
+    threads,
+    connections,
+    duration,
+    phase,
+):
+    print()
+    print(
+        f"[INFO] Phase: {phase}, "
+        f"t={threads}, "
+        f"c={connections}, "
+        f"d={duration}"
+    )
+
+    output = run_wrk(
+        wrk_command(
+            threads,
+            connections,
+            duration,
+            path,
+        )
+    )
+
+    if server.poll() is not None:
+        raise RuntimeError(
+            f"Benchmark server exited with code "
+            f"{server.returncode}"
+        )
+
+    parsed = parse_wrk(output)
+
+    append_csv(output_file, RESULT_FIELDS, {
+        "session_id": session_id,
+        "timestamp": datetime.now().isoformat(
+            timespec="seconds"
+        ),
+        "git_commit": commit,
+        "test_set": test_name,
+        "phase": phase,
+        "route_name": route_name,
+        "path": path,
+        "run": run_number,
+        "threads": threads,
+        "connections": connections,
+        "duration": duration,
+        **parsed,
+    })
+
+    print(
+        f"[RESULT] "
+        f"{route_name} {test_name}/{phase} "
+        f"t={threads}, "
+        f"c={connections}, "
+        f"d={duration}, "
+        f"rps={parsed['rps']:.2f}, "
+        f"avg={parsed['avg_latency_us']:.2f}us, "
+        f"max={parsed['max_latency_us']:.2f}us, "
+        f"socket_errors={parsed['socket_errors']}, "
+        f"non_2xx_3xx={parsed['non_2xx_3xx']}"
+    )
+
+
+def run_single_server_test(
+    server_bin,
+    output_file,
+    session_id,
+    commit,
+    route_name,
+    path,
+    test,
+):
+    server = start_server(server_bin)
 
     try:
-        wait_for_server()
+        wait_for_server(server)
 
-        for threads, conns, duration, phase in test["runs"]:
-            output = run_wrk(threads, conns, duration, path)
-            parsed = parse_wrk(output)
+        for run_number, config in enumerate(
+            test["runs"],
+            start=1,
+        ):
+            threads, connections, duration, phase = config
 
-            write_result(
-                test["name"],
-                phase,
+            run_phase(
+                server,
+                output_file,
+                session_id,
+                commit,
                 route_name,
                 path,
+                test["name"],
+                run_number,
                 threads,
-                conns,
+                connections,
                 duration,
-                parsed
+                phase,
             )
 
-            time.sleep(5)
+            time.sleep(BETWEEN_PHASES_SECONDS)
 
     finally:
         stop_server(server)
-        time.sleep(2)
+        time.sleep(BETWEEN_SERVERS_SECONDS)
 
 
-def run_fresh_server_test(route_name, path, test):
-    for threads, conns, duration, phase in test["runs"]:
-        server = start_server()
+def run_fresh_server_test(
+    server_bin,
+    output_file,
+    session_id,
+    commit,
+    route_name,
+    path,
+    test,
+):
+    for run_number, config in enumerate(
+        test["runs"],
+        start=1,
+    ):
+        threads, connections, duration, phase = config
+
+        server = start_server(server_bin)
 
         try:
-            wait_for_server()
+            wait_for_server(server)
 
-            output = run_wrk(threads, conns, duration, path)
-            parsed = parse_wrk(output)
-
-            write_result(
-                test["name"],
-                phase,
+            run_phase(
+                server,
+                output_file,
+                session_id,
+                commit,
                 route_name,
                 path,
+                test["name"],
+                run_number,
                 threads,
-                conns,
+                connections,
                 duration,
-                parsed
+                phase,
             )
 
         finally:
             stop_server(server)
-            time.sleep(2)
-
-
-def write_result(
-    test_name,
-    phase,
-    route_name,
-    path,
-    threads,
-    conns,
-    duration,
-    parsed
-):
-    write_row([
-        date.today(),
-        datetime.now().isoformat(timespec="seconds"),
-        test_name,
-        phase,
-        route_name,
-        path,
-        threads,
-        conns,
-        duration,
-        parsed["rps"],
-        parsed["avg_latency_us"],
-        parsed["max_latency_us"],
-        parsed["requests"],
-        parsed["transfer_per_sec"],
-    ])
-
-    print(
-        f"[RESULT] {route_name} {test_name}/{phase} "
-        f"t={threads}, c={conns}, d={duration}, "
-        f"rps={parsed['rps']}, avg_us={parsed['avg_latency_us']}, "
-        f"max_us={parsed['max_latency_us']}"
-    )
+            time.sleep(BETWEEN_SERVERS_SECONDS)
 
 
 # ---------------- MAIN ----------------
 
+
 def main():
-    write_session_header()
+    args = parse_args("Mach pipeline stability benchmark")
+
+    validate_wrk()
+
+    server_bin = resolve_server_binary(
+        args.build_dir,
+        "PipelineBenchmarks",
+    )
+
+    output_file = (
+        args.output_dir / "pipeline_stability_wrk_results.csv"
+    )
+
+    commit = get_git_commit()
+    session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    total_runs = len(ROUTES) * sum(
+        len(test["runs"]) for test in TEST_SETS
+    )
+
+    print("Mach pipeline stability benchmark")
+    print(f"Session ID:    {session_id}")
+    print(f"Git commit:    {commit}")
+    print(f"Server binary: {server_bin}")
+    print(f"Routes:        {len(ROUTES)}")
+    print(f"Test sets:     {len(TEST_SETS)}")
+    print(f"Total runs:    {total_runs}")
 
     for route_name, path in ROUTES:
         for test in TEST_SETS:
+            print()
+            print("=" * 72)
             print(
-                f"\n=== Running route: {route_name} {path}, "
-                f"test set: {test['name']} ==="
+                f"ROUTE: {route_name} ({path}), "
+                f"TEST SET: {test['name']}"
+            )
+            print(
+                f"Server reuse: {test['reuse_server']}"
+            )
+            print("=" * 72)
+
+            runner = (
+                run_single_server_test
+                if test["reuse_server"]
+                else run_fresh_server_test
             )
 
-            if test["reuse_server"]:
-                run_single_server_test(route_name, path, test)
-            else:
-                run_fresh_server_test(route_name, path, test)
+            runner(
+                server_bin,
+                output_file,
+                session_id,
+                commit,
+                route_name,
+                path,
+                test,
+            )
+
+    print(f"\n[INFO] Results written to: {output_file}")
 
 
 if __name__ == "__main__":
