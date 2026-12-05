@@ -2,10 +2,14 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
     Mach
-    VERSION 1.0.0
+    VERSION 1.1.0
     DESCRIPTION "A modern C++ web framework"
     LANGUAGES CXX
 )
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -25,8 +29,11 @@ add_library(mach
 
     src/http/Request.cpp
     src/http/Response.cpp
-    src/http/ContentType.cpp
+    src/http/MediaType.cpp
     src/http/Context.cpp
+    src/http/ContentLength.cpp
+    src/http/AuthorizationHeader.cpp
+    src/http/ContentDisposition.cpp
 
     src/adapter/inbound/BeastRequestAdapter.cpp
     src/adapter/outbound/BeastResponseAdapter.cpp
@@ -78,6 +85,8 @@ add_library(mach
     src/csrf/CsrfBuilder.cpp
 
     src/results/Results.cpp
+
+    src/types/uuid.cpp
 )
 
 set_target_properties(mach PROPERTIES
@@ -221,9 +230,9 @@ endif()
 # -------------------------
 # Optional components
 # -------------------------
-option(MACH_BUILD_EXAMPLES "Build Mach examples" OFF)
-option(MACH_BUILD_TESTS "Build Mach tests" OFF)
-option(MACH_BUILD_BENCHMARKS "Build Mach benchmarks" OFF)
+option(MACH_BUILD_EXAMPLES "Build Mach examples" ON)
+option(MACH_BUILD_TESTS "Build Mach tests" ON)
+option(MACH_BUILD_BENCHMARKS "Build Mach benchmarks" ON)
 
 if(MACH_BUILD_EXAMPLES)
     add_subdirectory(examples)

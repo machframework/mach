@@ -18,14 +18,17 @@
 #include <mach/controllers/ControllerBase.hpp>
 #include <mach/controllers/ControllerBuilder.hpp>
 #include <mach/results/Results.hpp>
+#include <mach/uuid.hpp>
 
-#include <mach/detail/binding/BodyBinder.hpp>
+#include <mach/detail/binding/RequestBinder.hpp>
 
 #include "support/BeastHttpClient.hpp"
+#include "support/TestRequestBuilder.hpp"
 
 namespace
 {
     using testing::http::BeastHttpClient;
+    using testing::http::TestRequestBuilder;
 
     // -------------------------------------------------------------------------
     // Minimal API DTOs
@@ -108,6 +111,12 @@ namespace
     };
 
     MACH_DEFINE_JSON(MoveOnlyDto, name, age);
+
+    struct UuidDto {
+        mach::uuid id;
+    };
+
+    MACH_DEFINE_JSON(UuidDto, id);
 
     // -------------------------------------------------------------------------
     // Server
@@ -196,6 +205,14 @@ namespace
 
     BeastHttpClient::Headers jsonHeaders() {
         return {{"Content-Type", "application/json"}};
+    }
+
+    mach::Context makeJsonContext(std::string body) {
+        return TestRequestBuilder{}
+            .method(mach::http::Method::Post)
+            .header("Content-Type", "application/json")
+            .body(std::move(body))
+            .build();
     }
 }
 
@@ -439,11 +456,10 @@ TEST_CASE("Controller action parameters use body binding") {
 // -----------------------------------------------------------------------------
 
 TEST_CASE("BodyBinder supports structured object binding") {
-    mach::detail::binding::BodyBinder binder;
+    mach::detail::binding::RequestBinder binder;
 
     SECTION("Nested object") {
-        const auto dto = binder.bind<UserDto>(
-            R"({
+        auto context = makeJsonContext(R"({
                     "name": "Asaf",
                     "email": "ignored@example.com",
                     "address": {
@@ -454,14 +470,15 @@ TEST_CASE("BodyBinder supports structured object binding") {
                     }
                 })");
 
+        const auto dto = binder.bind<UserDto>(context.request);
+
         REQUIRE(dto.name == "Asaf");
         REQUIRE(dto.address.city == "Gedera");
         REQUIRE(dto.address.street == "Herzl");
     }
 
     SECTION("Vector") {
-        const auto addresses = binder.bind<std::vector<AddressDto>>(
-            R"([
+        auto context = makeJsonContext(R"([
                     {
                         "city": "Gedera",
                         "street": "Herzl"
@@ -476,13 +493,14 @@ TEST_CASE("BodyBinder supports structured object binding") {
                     }
                 ])");
 
+        const auto addresses = binder.bind<std::vector<AddressDto>>(context.request);
+
         REQUIRE(addresses.size() == 3);
         REQUIRE(addresses.front().city == "Gedera");
     }
 
     SECTION("Set") {
-        const auto addresses = binder.bind<std::set<AddressDto>>(
-            R"([
+        auto context = makeJsonContext(R"([
                     {
                         "city": "Gedera",
                         "street": "Herzl"
@@ -493,12 +511,13 @@ TEST_CASE("BodyBinder supports structured object binding") {
                     }
                 ])");
 
+        const auto addresses = binder.bind<std::set<AddressDto>>(context.request);
+
         REQUIRE(addresses.size() == 2);
     }
 
     SECTION("Map") {
-        const auto addresses = binder.bind<std::map<std::string, AddressDto>>(
-            R"({
+        auto context = makeJsonContext(R"({
                     "home": {
                         "city": "Gedera",
                         "street": "Herzl"
@@ -513,8 +532,44 @@ TEST_CASE("BodyBinder supports structured object binding") {
                     }
                 })");
 
+        const auto addresses = binder.bind<std::map<std::string, AddressDto>>(context.request);
+
         REQUIRE(addresses.size() == 3);
         REQUIRE(addresses.at("home").city == "Gedera");
+    }
+}
+
+// -----------------------------------------------------------------------------
+// UUID binding
+// -----------------------------------------------------------------------------
+
+TEST_CASE("BodyBinder supports UUID fields") {
+    mach::detail::binding::RequestBinder binder;
+
+    SECTION("Valid UUID") {
+        auto context = makeJsonContext(R"({"id":"3EA0B3B7-0CC3-4A9C-BC6E-4F85C8619573"})");
+
+        const auto dto = binder.bind<UuidDto>(context.request);
+
+        REQUIRE(dto.id.toString() == "3ea0b3b7-0cc3-4a9c-bc6e-4f85c8619573");
+    }
+
+    SECTION("Malformed UUID") {
+        auto context = makeJsonContext(R"({"id":"invalid"})");
+
+        REQUIRE_THROWS(binder.bind<UuidDto>(context.request));
+    }
+
+    SECTION("Incorrect JSON type") {
+        auto context = makeJsonContext(R"({"id":42})");
+
+        REQUIRE_THROWS(binder.bind<UuidDto>(context.request));
+    }
+
+    SECTION("Missing UUID field") {
+        auto context = makeJsonContext(R"({})");
+
+        REQUIRE_THROWS(binder.bind<UuidDto>(context.request));
     }
 }
 
@@ -523,13 +578,14 @@ TEST_CASE("BodyBinder supports structured object binding") {
 // -----------------------------------------------------------------------------
 
 TEST_CASE("BodyBinder supports move-only DTOs") {
-    mach::detail::binding::BodyBinder binder;
+    mach::detail::binding::RequestBinder binder;
 
-    auto dto = binder.bind<MoveOnlyDto>(
-        R"({
+    auto context = makeJsonContext(R"({
                 "name": "Asaf",
                 "age": 18
             })");
+
+    auto dto = binder.bind<MoveOnlyDto>(context.request);
 
     REQUIRE(dto.name == "Asaf");
     REQUIRE(dto.age == 18);
