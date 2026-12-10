@@ -7,6 +7,9 @@
 #include <string_view>
 #include <system_error>
 #include <type_traits>
+#include <utility>
+
+#include <mach/detail/core/TypeTraits.hpp>
 
 namespace mach
 {
@@ -53,8 +56,18 @@ namespace mach
             }
 
             throw std::invalid_argument("Mach error: failed to convert string to bool");
+        } else if constexpr (detail::traits::TryParsable<ValueType>) {
+            auto result = ValueType::tryParse(value);
+
+            if (!result) {
+                throw std::invalid_argument("Mach error: failed to convert string to target type");
+            }
+
+            return std::move(*result);
         } else {
-            static_assert(std::same_as<ValueType, void>, "Mach error: unsupported target type");
+            static_assert(
+                detail::traits::always_false_v<ValueType>,
+                "Mach error: unsupported target type");
         }
     }
 }

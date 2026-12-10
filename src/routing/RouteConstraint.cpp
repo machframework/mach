@@ -2,6 +2,8 @@
 
 #include <charconv>
 
+#include <mach/uuid.hpp>
+
 namespace
 {
     bool isInt(std::string_view value) {
@@ -15,6 +17,10 @@ namespace
 
         return ec == std::errc{} && ptr == value.data() + value.size();
     }
+
+    bool isUuid(std::string_view value) {
+        return mach::uuid::isValid(value);
+    }
 }
 
 namespace mach::detail::routing
@@ -23,6 +29,9 @@ namespace mach::detail::routing
         switch (constraint) {
         case RouteConstraint::Int:
             return "int";
+
+        case RouteConstraint::Uuid:
+            return "uuid";
 
         default:
             return "string";
@@ -33,9 +42,11 @@ namespace mach::detail::routing
         if (value == "int") {
             return RouteConstraint::Int;
         }
-
         if (value == "string") {
             return RouteConstraint::String;
+        }
+        if (value == "uuid") {
+            return RouteConstraint::Uuid;
         }
 
         return std::nullopt;
@@ -45,6 +56,9 @@ namespace mach::detail::routing
         switch (constraint) {
         case RouteConstraint::Int:
             return isInt(value);
+
+        case RouteConstraint::Uuid:
+            return isUuid(value);
 
         case RouteConstraint::String:
             return false;

@@ -1,30 +1,15 @@
-import csv
-import os
-import re
-import signal
-import shutil
-import socket
 import statistics
-import subprocess
 import time
 from datetime import datetime
-from pathlib import Path
+
+from common import (
+    BASE_URL, SCRIPTS_DIR, parse_args, resolve_server_binary,
+    validate_wrk, start_server, wait_for_server, stop_server,
+    run_wrk, parse_wrk, get_git_commit, append_csv,
+)
+
 
 # ---------------- CONFIG ----------------
-
-ROOT = Path(__file__).resolve().parents[2]
-BENCHMARKS_DIR = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = BENCHMARKS_DIR / "scripts"
-
-BASE_URL = "http://127.0.0.1:3143"
-SERVER_HOST = "127.0.0.1"
-SERVER_PORT = 3143
-
-SERVER_BIN = ROOT / "build" / "benchmarks" / "FrameworkBenchmarks"
-
-RESULTS_DIR = ROOT / "benchmarks" / "results"
-CSV_PATH = RESULTS_DIR / "framework_wrk_results.csv"
-SUMMARY_PATH = RESULTS_DIR / "framework_wrk_summary.csv"
 
 THREADS = 16
 CONNECTIONS = 100
@@ -76,10 +61,7 @@ BENCHMARKS = [
     },
 ]
 
-# Separate soak tests. These are intentionally not part of the performance
-# summary and are disabled by default. Set RUN_STABILITY_TESTS = True when
-# doing the final stability pass.
-RUN_STABILITY_TESTS = True
+# Stability tests run by default; use --skip-stability to omit them.
 STABILITY_DURATION = "10m"
 STABILITY_BENCHMARKS = [
     "plaintext",
@@ -87,61 +69,7 @@ STABILITY_BENCHMARKS = [
     "controller_di",
 ]
 
-# ---------------- SERVER CONTROL ----------------
-
-
-def start_server():
-    print("[INFO] Starting framework benchmark server...")
-
-    return subprocess.Popen(
-        [str(SERVER_BIN)],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-
-
-def wait_for_server(proc):
-    print("[INFO] Waiting for server...")
-
-    for _ in range(100):
-        if proc.poll() is not None:
-            raise RuntimeError(
-                f"Benchmark server exited early with code {proc.returncode}"
-            )
-
-        try:
-            with socket.create_connection(
-                (SERVER_HOST, SERVER_PORT),
-                timeout=0.1,
-            ):
-                print("[INFO] Server is ready.")
-                return
-        except OSError:
-            time.sleep(0.1)
-
-    raise RuntimeError("Server did not become ready")
-
-
-def stop_server(proc):
-    if proc.poll() is not None:
-        return
-
-    print("[INFO] Stopping server...")
-
-    try:
-        if os.name == "nt":
-            proc.terminate()
-        else:
-            os.kill(proc.pid, signal.SIGTERM)
-
-        proc.wait(timeout=5)
-    except Exception:
-        proc.kill()
-        proc.wait()
-
-
 # ---------------- WRK ----------------
-
 
 def wrk_command(benchmark, duration, latency=True):
     cmd = [
@@ -161,142 +89,6 @@ def wrk_command(benchmark, duration, latency=True):
     return cmd
 
 
-def run_wrk(benchmark, duration, *, latency=True, print_output=True):
-    cmd = wrk_command(benchmark, duration, latency=latency)
-
-    print(
-        f"[INFO] wrk: {benchmark['method']} {benchmark['path']} "
-        f"(t={THREADS}, c={CONNECTIONS}, d={duration})"
-    )
-
-    result = subprocess.run(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-
-    if print_output:
-        print(result.stdout)
-
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"wrk failed with exit code {result.returncode}:\n"
-            f"{result.stdout}"
-        )
-
-    return result.stdout
-
-
-# ---------------- PARSING ----------------
-
-
-def metric_to_float(value):
-    match = re.fullmatch(r"([0-9.]+)([kKmMgG]?)", value)
-
-    if not match:
-        raise ValueError(f"Bad metric format: {value}")
-
-    number = float(match.group(1))
-    suffix = match.group(2).lower()
-
-    multipliers = {
-        "": 1.0,
-        "k": 1_000.0,
-        "m": 1_000_000.0,
-        "g": 1_000_000_000.0,
-    }
-
-    return number * multipliers[suffix]
-
-
-def latency_to_us(value):
-    match = re.fullmatch(r"([0-9.]+)(us|ms|s)", value)
-
-    if not match:
-        raise ValueError(f"Bad latency format: {value}")
-
-    number = float(match.group(1))
-    unit = match.group(2)
-
-    if unit == "us":
-        return number
-    if unit == "ms":
-        return number * 1_000
-    return number * 1_000_000
-
-
-def parse_wrk(output):
-    rps = None
-    avg_latency = None
-    max_latency = None
-    requests = None
-    transfer = None
-    socket_errors = 0
-    non_2xx_3xx = 0
-    percentiles = {}
-
-    percentile_re = re.compile(
-        r"^\s*(50|75|90|99)%\s+([0-9.]+(?:us|ms|s))\s*$"
-    )
-
-    for raw_line in output.splitlines():
-        line = raw_line.strip()
-
-        if line.startswith("Requests/sec:"):
-            rps = metric_to_float(line.split()[-1])
-
-        elif line.startswith("Transfer/sec:"):
-            transfer = line.split()[-1]
-
-        elif line.startswith("Latency"):
-            parts = line.split()
-            if len(parts) >= 4:
-                avg_latency = latency_to_us(parts[1])
-                max_latency = latency_to_us(parts[3])
-
-        elif "requests in" in line:
-            match = re.search(r"([0-9]+)\s+requests in", line)
-            if match:
-                requests = int(match.group(1))
-
-        elif line.startswith("Socket errors:"):
-            socket_errors = sum(
-                int(value)
-                for value in re.findall(
-                    r"(?:connect|read|write|timeout)\s+([0-9]+)",
-                    line,
-                )
-            )
-
-        elif line.startswith("Non-2xx or 3xx responses:"):
-            non_2xx_3xx = int(line.split(":")[-1].strip())
-
-        else:
-            match = percentile_re.match(raw_line)
-            if match:
-                percentiles[int(match.group(1))] = latency_to_us(
-                    match.group(2)
-                )
-
-    if rps is None or avg_latency is None or max_latency is None:
-        raise RuntimeError(f"Failed to parse wrk output:\n{output}")
-
-    return {
-        "rps": rps,
-        "avg_latency_us": avg_latency,
-        "max_latency_us": max_latency,
-        "p50_latency_us": percentiles.get(50),
-        "p75_latency_us": percentiles.get(75),
-        "p90_latency_us": percentiles.get(90),
-        "p99_latency_us": percentiles.get(99),
-        "requests": requests,
-        "transfer_per_sec": transfer,
-        "socket_errors": socket_errors,
-        "non_2xx_3xx": non_2xx_3xx,
-    }
-
-
 # ---------------- RESULTS ----------------
 
 
@@ -314,6 +106,7 @@ RESULT_FIELDS = [
     "duration",
     "rps",
     "avg_latency_us",
+    "latency_stdev_us",
     "max_latency_us",
     "p50_latency_us",
     "p75_latency_us",
@@ -349,90 +142,57 @@ SUMMARY_FIELDS = [
 ]
 
 
-def get_git_commit():
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=ROOT,
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except Exception:
-        return "unknown"
-
-
-def append_result(row):
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    exists = CSV_PATH.exists()
-
-    with CSV_PATH.open("a", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=RESULT_FIELDS)
-
-        if not exists:
-            writer.writeheader()
-
-        writer.writerow(row)
-
-
 def median_present(rows, key):
     values = [row[key] for row in rows if row[key] is not None]
     return statistics.median(values) if values else None
 
 
-def write_summary(all_results, session_id, commit):
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    exists = SUMMARY_PATH.exists()
+def write_summary(all_results, session_id, commit, summary_path):
     timestamp = datetime.now().isoformat(timespec="seconds")
 
-    with SUMMARY_PATH.open("a", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=SUMMARY_FIELDS)
+    for benchmark in BENCHMARKS:
+        rows = all_results[benchmark["name"]]
+        rps_values = [row["rps"] for row in rows]
 
-        if not exists:
-            writer.writeheader()
-
-        for benchmark in BENCHMARKS:
-            rows = all_results[benchmark["name"]]
-            rps_values = [row["rps"] for row in rows]
-
-            writer.writerow({
-                "session_id": session_id,
-                "timestamp": timestamp,
-                "git_commit": commit,
-                "benchmark": benchmark["name"],
-                "method": benchmark["method"],
-                "path": benchmark["path"],
-                "runs": len(rows),
-                "threads": THREADS,
-                "connections": CONNECTIONS,
-                "duration": MEASURED_DURATION,
-                "median_rps": statistics.median(rps_values),
-                "min_rps": min(rps_values),
-                "max_rps": max(rps_values),
-                "median_avg_latency_us": median_present(
-                    rows, "avg_latency_us"
-                ),
-                "median_p50_latency_us": median_present(
-                    rows, "p50_latency_us"
-                ),
-                "median_p90_latency_us": median_present(
-                    rows, "p90_latency_us"
-                ),
-                "median_p99_latency_us": median_present(
-                    rows, "p99_latency_us"
-                ),
-                "total_socket_errors": sum(
-                    row["socket_errors"] for row in rows
-                ),
-                "total_non_2xx_3xx": sum(
-                    row["non_2xx_3xx"] for row in rows
-                ),
-            })
+        append_csv(summary_path, SUMMARY_FIELDS, {
+            "session_id": session_id,
+            "timestamp": timestamp,
+            "git_commit": commit,
+            "benchmark": benchmark["name"],
+            "method": benchmark["method"],
+            "path": benchmark["path"],
+            "runs": len(rows),
+            "threads": THREADS,
+            "connections": CONNECTIONS,
+            "duration": MEASURED_DURATION,
+            "median_rps": statistics.median(rps_values),
+            "min_rps": min(rps_values),
+            "max_rps": max(rps_values),
+            "median_avg_latency_us": median_present(
+                rows, "avg_latency_us"
+            ),
+            "median_p50_latency_us": median_present(
+                rows, "p50_latency_us"
+            ),
+            "median_p90_latency_us": median_present(
+                rows, "p90_latency_us"
+            ),
+            "median_p99_latency_us": median_present(
+                rows, "p99_latency_us"
+            ),
+            "total_socket_errors": sum(
+                row["socket_errors"] for row in rows
+            ),
+            "total_non_2xx_3xx": sum(
+                row["non_2xx_3xx"] for row in rows
+            ),
+        })
 
 
 # ---------------- PERFORMANCE RUNNER ----------------
 
 
-def run_benchmark(benchmark, commit, session_id):
+def run_benchmark(benchmark, commit, session_id, server_bin, csv_path):
     print()
     print("=" * 72)
     print(
@@ -441,7 +201,7 @@ def run_benchmark(benchmark, commit, session_id):
     )
     print("=" * 72)
 
-    server = start_server()
+    server = start_server(server_bin)
     measured = []
 
     try:
@@ -452,9 +212,7 @@ def run_benchmark(benchmark, commit, session_id):
             f"for {benchmark['name']}"
         )
         run_wrk(
-            benchmark,
-            WARMUP_DURATION,
-            latency=False,
+            wrk_command(benchmark, WARMUP_DURATION, latency=False),
             print_output=False,
         )
 
@@ -465,10 +223,10 @@ def run_benchmark(benchmark, commit, session_id):
             )
 
             output = run_wrk(
-                benchmark,
-                MEASURED_DURATION,
-                latency=True,
+                wrk_command(benchmark, MEASURED_DURATION),
             )
+            if server.poll() is not None:
+                raise RuntimeError(f"Benchmark server exited: {server.returncode}")
             parsed = parse_wrk(output)
 
             row = {
@@ -486,7 +244,7 @@ def run_benchmark(benchmark, commit, session_id):
                 **parsed,
             }
 
-            append_result(row)
+            append_csv(csv_path, RESULT_FIELDS, row)
             measured.append(parsed)
 
             print(
@@ -517,7 +275,7 @@ def run_benchmark(benchmark, commit, session_id):
 # ---------------- STABILITY ----------------
 
 
-def run_stability_test(benchmark, commit, session_id):
+def run_stability_test(benchmark, commit, session_id, server_bin, csv_path):
     print()
     print("=" * 72)
     print(
@@ -526,27 +284,25 @@ def run_stability_test(benchmark, commit, session_id):
     )
     print("=" * 72)
 
-    server = start_server()
+    server = start_server(server_bin)
 
     try:
         wait_for_server(server)
 
         print(f"[INFO] Warmup: {WARMUP_DURATION}")
         run_wrk(
-            benchmark,
-            WARMUP_DURATION,
-            latency=False,
+            wrk_command(benchmark, WARMUP_DURATION, latency=False),
             print_output=False,
         )
 
         output = run_wrk(
-            benchmark,
-            STABILITY_DURATION,
-            latency=True,
+            wrk_command(benchmark, STABILITY_DURATION),
         )
+        if server.poll() is not None:
+            raise RuntimeError(f"Benchmark server exited: {server.returncode}")
         parsed = parse_wrk(output)
 
-        append_result({
+        append_csv(csv_path, RESULT_FIELDS, {
             "session_id": session_id,
             "timestamp": datetime.now().isoformat(timespec="seconds"),
             "git_commit": commit,
@@ -578,20 +334,11 @@ def run_stability_test(benchmark, commit, session_id):
 
 
 def main():
-    if shutil.which("wrk") is None:
-        raise RuntimeError(
-            "wrk was not found in PATH. Install wrk before running benchmarks."
-        )
-
-    if not SERVER_BIN.is_file():
-        raise FileNotFoundError(
-            f"Benchmark server executable not found: {SERVER_BIN}"
-        )
-
-    if not os.access(SERVER_BIN, os.X_OK):
-        raise PermissionError(
-            f"Benchmark server is not executable: {SERVER_BIN}"
-        )
+    args = parse_args("Mach framework benchmark", allow_skip_stability=True)
+    validate_wrk()
+    server_bin = resolve_server_binary(args.build_dir, "FrameworkBenchmarks")
+    csv_path = args.output_dir / "framework_wrk_results.csv"
+    summary_path = args.output_dir / "framework_wrk_summary.csv"
 
     if not POST_SCRIPT.is_file():
         raise FileNotFoundError(
@@ -609,7 +356,7 @@ def main():
     print(f"Warmup:           {WARMUP_DURATION}")
     print(f"Measured runs:    {MEASURED_RUNS}")
     print(f"Measured duration:{MEASURED_DURATION}")
-    print(f"Server binary:    {SERVER_BIN}")
+    print(f"Server binary:    {server_bin}")
 
     all_results = {}
 
@@ -618,17 +365,19 @@ def main():
             benchmark,
             commit,
             session_id,
+            server_bin,
+            csv_path,
         )
 
         if index != len(BENCHMARKS) - 1:
             time.sleep(BETWEEN_BENCHMARKS_SECONDS)
 
-    write_summary(all_results, session_id, commit)
+    write_summary(all_results, session_id, commit, summary_path)
 
-    print(f"\n[INFO] Raw results: {CSV_PATH}")
-    print(f"[INFO] Summary:     {SUMMARY_PATH}")
+    print(f"\n[INFO] Raw results: {csv_path}")
+    print(f"[INFO] Summary:     {summary_path}")
 
-    if RUN_STABILITY_TESTS:
+    if not args.skip_stability:
         selected = {
             benchmark["name"]: benchmark
             for benchmark in BENCHMARKS
@@ -636,7 +385,7 @@ def main():
 
         for name in STABILITY_BENCHMARKS:
             time.sleep(BETWEEN_BENCHMARKS_SECONDS)
-            run_stability_test(selected[name], commit, session_id)
+            run_stability_test(selected[name], commit, session_id, server_bin, csv_path)
 
 
 if __name__ == "__main__":
