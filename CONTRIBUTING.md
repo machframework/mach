@@ -4,9 +4,9 @@ Thank you for your interest in contributing to Mach!
 
 Contributions of all kinds are welcome, including bug fixes, new features, performance improvements, documentation, and tests. This guide describes how to contribute and the coding standards used throughout the project.
 
-Please review these guidelines before submitting a contribution. All pull requests are reviewed for correctness, maintainability, and alignment with Mach's architecture and design principles.
+Please review these guidelines before submitting a contribution. All pull requests are reviewed for correctness, maintainability, performance, and alignment with Mach's architecture and design principles.
 
-## Getting Started
+# Getting Started
 
 1. Explore the repository, documentation, and [existing GitHub issues](https://github.com/machframework/mach/issues).
 2. Review the [Mach roadmap](https://machframework.dev/roadmap/) to understand current priorities.
@@ -29,7 +29,7 @@ Before starting work, check whether a relevant issue already exists and communic
 - **Issues labeled `help wanted`** are particularly suitable for external contributions.
 - Issue assignments should be made once a contributor has agreed to take responsibility for the work.
 
-If you'd like to help with an assigned issue, leave a comment or email the maintainer at [asaf@machframework.dev](mailto:asaf@machframework.dev).
+If you'd like to help with an assigned issue, leave a comment or email me at [asaf@machframework.dev](mailto:asaf@machframework.dev).
 
 ### Sub-Issues
 
@@ -39,28 +39,32 @@ If you'd like to help with an assigned issue, leave a comment or email the maint
 
 ### Proposing Changes
 
-Before beginning any contribution, including minor bug fixes and documentation improvements:
+Before beginning a contribution:
 
 - Check whether an existing issue covers the proposed change.
-- Comment on that issue, or open a new one, to explain what you'd like to do.
 - For significant features, architectural changes, or modifications to public APIs, discuss the proposed implementation approach before starting development.
+- For smaller bug fixes and documentation improvements, contributors may open a pull request directly, provided there is no conflicting issue or ongoing work.
 
-These discussions help coordinate development, avoid duplicated effort, and keep changes aligned with Mach's architecture and roadmap. Prior discussion or issue assignment does not guarantee that a contribution will be merged.
+These discussions help coordinate development, avoid duplicated effort, and keep changes aligned with Mach's architecture and roadmap.
 
-## Pull Requests
+Prior discussion or issue assignment does not guarantee that a contribution will be merged.
+
+# Pull Requests
 
 Contributions to the official Mach repository should be submitted through pull requests.
 
-### Before Submitting
+## Before Submitting
 
 - Follow the coding conventions outlined in this document.
 - Verify that the project builds successfully with your changes.
 - Run relevant existing tests and add or update tests for changes in behavior.
 - Document new or modified public APIs.
+- Format modified C++ files using the repository's `.clang-format` configuration.
 - Keep the pull request focused; exclude unrelated changes.
 - Avoid unintended breaking changes to existing public APIs.
+- Verify compatibility with the project's supported platforms and compilers.
 
-### Pull Request Description
+## Pull Request Description
 
 Each pull request should include:
 
@@ -70,30 +74,48 @@ Each pull request should include:
 - The tests performed and the platform(s) used.
 - Any known limitations or remaining considerations.
 
-### Code Review
+## Code Review
 
 - All pull requests require maintainer review before merging.
 - Contributors may be asked to address correctness, maintainability, performance, consistency, or architectural concerns.
 - Address review feedback with additional commits or discuss alternatives in the pull request.
 - Final approval and merging are at the maintainer's discretion. A contribution may be declined if it does not meet project standards or align with the project's direction.
 
-### Public API Compatibility
+## Public API Compatibility
 
 Mach follows semantic versioning.
 
 - Preserve backward compatibility in existing public APIs unless a breaking change has been explicitly approved.
 - Follow established naming, design, and documentation conventions for new public APIs.
 - Discuss significant public API changes before implementation.
+- Avoid exposing implementation details through public interfaces.
+- Public APIs should have clear ownership, lifetime, error-handling, and thread-safety semantics where applicable.
+- New public APIs should include appropriate documentation and usage examples.
 
 ---
 
-## General Principles
+# General Principles
 
 - Prefer readability and maintainability over premature optimization.
 - Prefer explicit behavior over implicit behavior.
 - Prefer simple solutions over unnecessary abstraction.
+- Maintain consistency with existing Mach APIs and architectural patterns.
+- Avoid introducing unnecessary dependencies or additional layers of abstraction.
+- Consider cross-platform behavior when modifying framework infrastructure.
 
-## Naming Conventions
+# Language and Platform Requirements
+
+- Mach requires C++20.
+- Contributions must remain compatible with the project's supported compilers and platforms.
+- Avoid compiler-specific extensions unless there is a justified need and their use is appropriately guarded.
+- Platform-specific implementations should not compromise the behavior of other supported platforms.
+
+Current supported compiler requirements:
+
+- Windows: MSVC 19.44 or newer.
+- Linux: GCC 13.3 or newer, or Clang 17.0.6 or newer.
+
+# Naming Conventions
 
 - Class member fields should use the `m_name` convention.
 - Local variables, function parameters, and public user-facing methods should use `camelCase`.
@@ -101,12 +123,12 @@ Mach follows semantic versioning.
 - Classes, structs, enums, and concepts should use `PascalCase`.
 - Namespaces should use lowercase naming.
 
-## Interfaces and Base Types
+# Interfaces and Base Types
 
 - Interface types should not use the `I` prefix.
 - Base classes intended primarily for inheritance may use the `Base` suffix when appropriate.
 
-## Project Structure
+# Project Structure
 
 - Public headers belong under `include/mach/`.
 - Private headers and implementation files should be placed under `src/` whenever possible.
@@ -115,7 +137,7 @@ Mach follows semantic versioning.
 - User-facing APIs should generally not expose implementation details.
 - Code under `mach::detail` is considered internal and is not subject to public API compatibility guarantees.
 
-## Header and Source Files
+# Header and Source Files
 
 - Header files should use the `.hpp` extension.
 - Implementation files should use the `.cpp` extension.
@@ -132,10 +154,10 @@ Mach follows semantic versioning.
 
 Headers should be grouped in the following order:
 
-1. Current translation unit header (if applicable)
-2. Standard library headers
-3. Third-party library headers
-4. Project headers
+1. Current translation unit header (if applicable).
+2. Standard library headers.
+3. Third-party library headers.
+4. Project headers.
 
 Each group should be separated by a blank line, and headers within each group should be ordered lexicographically.
 
@@ -154,13 +176,13 @@ Example:
 #include "mach/Request.hpp"
 ```
 
-## File Layout
+# File Layout
 
 - Public members should appear before private members.
 - Constructors should appear before regular methods.
 - Member fields should appear at the end of the class.
 
-## Namespace Usage
+# Namespace Usage
 
 - `using namespace` should not be used.
 - Nested namespace declarations should use the modern namespace syntax as shown in the example.
@@ -179,13 +201,13 @@ namespace project::module
 }
 ```
 
-## Type Aliases
+# Type Aliases
 
 - `using` should be preferred over `typedef`.
 
 ---
 
-## Braces
+# Braces
 
 - Opening braces should use the same-line (K&R) style, except for namespace declarations.
 - Namespace declarations should place the opening brace on a separate line.
@@ -203,7 +225,7 @@ namespace mach::detail
 }
 ```
 
-## Control Statements
+# Control Statements
 
 - Control statements should always use braces, even for single-line bodies.
 
@@ -220,13 +242,13 @@ if (condition)
     // ...
 ```
 
-## Blank Lines
+# Blank Lines
 
 - Use blank lines to separate logical blocks.
 - Prefer a blank line before a final `return` when it separates the result from the preceding logic.
 - All files should end with a trailing newline.
 
-## Pointer and Reference Style
+# Pointer and Reference Style
 
 - Pointer and reference symbols should be attached to the type.
 
@@ -239,17 +261,17 @@ Type& reference;
 
 ---
 
-## Templates
+# Templates
 
 - `typename` should be preferred over `class` in template declarations.
 
-## Const Usage
+# Const Usage
 
 - Prefer `const` for values and references that should not be modified, particularly when it communicates an important invariant or constraint.
 - Function parameters that are passed by reference and not modified should use `const Type&`.
 - `const` should use the west-const style (`const Type`).
 
-## Auto Usage
+# Auto Usage
 
 - `auto` should be used when the type is obvious from the right-hand side.
 - `auto` should be used when the explicit type is unnecessarily verbose.
@@ -265,7 +287,7 @@ int count = 10;
 std::string text = "example";
 ```
 
-## Numeric Types
+# Numeric Types
 
 - Prefer `std::size_t` for sizes, counts, and indexes.
 - Prefer `int` for simple local counters when the range is small and non-negative guarantees are not important.
@@ -274,16 +296,16 @@ std::string text = "example";
 - Prefer `double` over `float` unless API compatibility requires `float`.
 - Avoid unsigned integers unless the value is truly a size, bitmask, ID, or binary/protocol value.
 
-## Data Types
+# Data Types
 
 - `struct` should be preferred for simple data-only types, internal DTOs, and aggregate-style objects.
 - `class` should be preferred for types that enforce invariants, own behavior, hide implementation details, or expose a controlled public API.
 
-## Enum Usage
+# Enum Usage
 
 - `enum class` should be preferred over plain enums.
 
-## Override Usage
+# Override Usage
 
 - Overridden virtual methods should explicitly use the `override` keyword.
 
@@ -293,11 +315,11 @@ Example:
 void execute() override;
 ```
 
-## Explicit Constructors
+# Explicit Constructors
 
 - Single-argument constructors should use `explicit` unless implicit conversion is intentionally desired.
 
-## Noexcept Usage
+# Noexcept Usage
 
 - `noexcept` should be used when a function is guaranteed not to throw.
 - Move constructors and move assignment operators should use `noexcept` when they can guarantee not to throw.
@@ -305,13 +327,13 @@ void execute() override;
 - `noexcept` should not be added solely for theoretical performance benefits.
 - Functions marked `noexcept` must not allow exceptions to escape, as doing so results in program termination.
 
-## Function Parameters
+# Function Parameters
 
 - Functions should generally receive the smallest meaningful input they need.
 - Prefer passing specific values over whole objects when only a small part of the object is required.
 - Prefer passing the object when the function conceptually operates on that object or relies on its invariants.
 
-## Performance
+# Performance
 
 - Prefer passing large objects by `const Type&` instead of by value when ownership is not required.
 - Prefer `std::string_view` for read-only string parameters when ownership is not needed and the referenced data remains valid.
@@ -322,8 +344,9 @@ void execute() override;
 - Prefer reserving container capacity when the expected size is known.
 - Avoid blocking operations in asynchronous execution paths.
 - Optimize only after correctness, clarity, and profiling.
+- Performance claims should be supported by reproducible measurements rather than assumptions.
 
-## Ownership and Lifetime
+# Ownership and Lifetime
 
 - Prefer automatic lifetime management over manual lifetime management.
 - Prefer values when ownership and lifetime permit.
@@ -332,8 +355,9 @@ void execute() override;
 - Prefer `std::shared_ptr` only when ownership must be shared across multiple entities or lifetimes.
 - Raw pointers should generally express non-owning access rather than ownership.
 - Avoid manual `new` and `delete` in application and framework code unless a specific low-level requirement exists.
+- Ownership and lifetime requirements should remain explicit, particularly when objects are used asynchronously.
 
-## Special Member Functions
+# Special Member Functions
 
 - Prefer the Rule of Zero whenever possible.
 - Do not explicitly declare special member functions when the compiler-generated behavior is sufficient.
@@ -343,12 +367,75 @@ void execute() override;
 
 ---
 
-## Thread Safety
+# Asynchronous Programming
+
+Mach uses Boost.Asio and Boost.Beast as central components of its networking architecture. Contributions must respect the existing asynchronous execution model.
+
+- Prefer asynchronous operations over blocking operations in asynchronous execution paths.
+- Avoid blocking an executor or I/O context with long-running or otherwise blocking operations.
+- Make executor and strand ownership explicit when relevant.
+- Ensure objects remain alive for the entire duration of asynchronous operations.
+- Avoid capturing references to objects whose lifetimes are not guaranteed to extend through callback execution.
+- Handle errors and cancellation paths explicitly.
+- Avoid unnecessary synchronization and shared ownership.
+- Follow the existing patterns for asynchronous operation composition and resource management.
+- Do not introduce detached asynchronous operations without a clear and safe lifetime-management strategy.
+
+# Thread Safety
 
 - Thread ownership and synchronization responsibilities should be explicit.
 - Shared mutable state should be minimized whenever possible.
+- Synchronization should be introduced only when necessary and should follow the existing execution and threading model.
+- Public APIs should document their thread-safety characteristics when applicable.
+- Changes involving shared state must account for concurrent access and potential data races.
 
-## Documentation
+# Dependencies and Build System
+
+Mach uses CMake for its build system and vcpkg for dependency management.
+
+- New dependencies should be avoided unless there is a clear justification.
+- Prefer existing dependencies and standard-library functionality when appropriate.
+- Dependencies should be integrated through the project's established vcpkg configuration.
+- Avoid machine-specific paths, environment assumptions, or local build configuration changes.
+- Build-system modifications should preserve compatibility with supported platforms and toolchains.
+- Dependency upgrades should be intentional and tested.
+
+# Mach Architecture and Existing Abstractions
+
+Mach is built around Boost.Asio and Boost.Beast, with framework-level abstractions layered on top.
+
+- Follow existing architectural patterns when extending framework components.
+- Prefer existing Mach abstractions over directly accessing lower-level implementation details when an appropriate abstraction already exists.
+- Avoid unnecessary coupling between unrelated framework components.
+- Keep public interfaces separate from internal implementation details.
+- Avoid duplicating functionality already provided by existing Mach components.
+- New features should integrate with the existing architecture rather than introducing parallel mechanisms without justification.
+- Changes to core infrastructure should consider their impact on routing, request handling, middleware, dependency injection, controllers, and application lifecycle.
+
+# Testing
+
+Mach uses Catch2 for its test suite.
+
+- New functionality should include corresponding tests.
+- Bug fixes should include regression tests whenever practical.
+- Existing tests must continue to pass.
+- Tests should cover relevant edge cases, failure paths, and expected behavior.
+- Tests should be deterministic and should not depend on external services unless explicitly intended.
+- Tests should follow the existing organization and naming conventions.
+- Platform-specific behavior should be tested on the affected platform.
+- Changes to shared infrastructure should consider their impact on related components and existing tests.
+
+## Performance Testing
+
+- Performance-sensitive changes should be evaluated using the existing benchmarking infrastructure where appropriate.
+- Benchmark results should be reproducible.
+- Compare results against an appropriate baseline.
+- Document relevant test conditions, including hardware, operating system, compiler, and benchmark configuration when applicable.
+- Avoid claiming performance improvements based solely on theoretical expectations.
+
+---
+
+# Documentation
 
 - Public user-facing classes, structs, and methods should include documentation comments.
 - Public classes and structs should document their purpose, responsibilities, ownership, and thread-safety characteristics when applicable.
@@ -358,6 +445,7 @@ void execute() override;
 - Code should prioritize readability and self-documenting naming whenever possible.
 - Comments should generally be placed above the relevant line or block instead of inline.
 - Inline comments should only be used for short clarifications that improve readability.
+- Documentation changes should accompany changes to existing public behavior and APIs.
 
 Class documentation example:
 
@@ -393,15 +481,27 @@ Method documentation example:
  */
 ```
 
-## Commit Messages
+---
 
-- Commit messages should follow the Conventional Commits format: `type: description`.
+# Commit Messages
+
+Commit messages should follow the Mach Conventional Commits convention:
+
+`type(scope): description`
+
+The scope is optional when a change does not belong to a specific component or affects multiple unrelated areas.
+
+## Formatting Rules
+
+- Commit message types should describe the nature of the change.
+- Scopes should identify the affected component or area when applicable.
 - Descriptions should use the imperative mood (e.g., `add` instead of `added` or `adds`).
 - Descriptions should begin with a lowercase letter.
 - Descriptions should be concise and clearly explain the change.
 - Commit message subjects should not end with a period.
+- Breaking changes should be clearly identified when applicable.
 
-Supported prefixes include:
+## Supported Types
 
 - `feat` - New features.
 - `fix` - Bug fixes.
@@ -413,13 +513,45 @@ Supported prefixes include:
 - `build` - Build system and dependency changes.
 - `chore` - Maintenance tasks that do not fit other categories.
 
-Examples:
+## Scopes
+
+Scopes should describe the affected component or area.
+
+Examples include:
+
+- `router`
+- `server`
+- `dispatcher`
+- `di`
+- `middleware`
+- `controllers`
+- `model-binding`
+- `build`
+- `docs`
+
+Scopes are not restricted to this list. Use an existing scope when appropriate, and introduce a new one when a distinct component or area requires it.
+
+For changes spanning multiple components, omit the scope rather than using an excessively broad or misleading one.
+
+## Examples
 
 ```text
-feat: add configurable HTTP request limits
-fix: prevent duplicate route registration
-docs: update installation guide
-refactor: simplify request dispatch logic
-test: add request binding tests
-bench: add HTTP throughput benchmarks
+feat(router): add route constraints
+fix(server): handle malformed requests
+perf(dispatcher): reduce request processing overhead
+test(model-binding): add UUID binding tests
+bench(router): add route matching benchmarks
+build: update Boost dependency
+chore: update repository metadata
+feat(api)!: change controller registration
 ```
+
+---
+
+# Final Notes
+
+Thank you for helping improve Mach!
+
+Every contribution, whether a small bug fix, a documentation improvement, a test, or a major feature, helps make Mach better.
+
+We appreciate the time and effort contributors invest in the project and look forward to building Mach together.
