@@ -46,6 +46,11 @@ namespace
                 context.response.body("static");
             });
 
+            app_.mapGet("/query", [](mach::Context& context) {
+                const auto value = context.request.query("filter name");
+                context.response.body(value ? std::string(*value) : "missing");
+            });
+
             app_.mapGet("/users/{id}", [](mach::Context& context) {
                 context.response.body(std::string(context.request.routeParam("id")));
             });
@@ -652,6 +657,23 @@ TEST_CASE("Routes are matched by HTTP method") {
 
     REQUIRE(response.statusCode() == 200);
     REQUIRE(response.body() == "POST");
+}
+
+TEST_CASE("Query parameters decode percent-encoded components") {
+    ensureServerRunning();
+
+    SECTION("Percent-encoded names and values are decoded") {
+        const auto response = httpClient().get("/query?filter%20name=hello%20world");
+
+        REQUIRE(response.statusCode() == 200);
+        REQUIRE(response.body() == "hello world");
+    }
+
+    SECTION("Malformed percent escapes are rejected") {
+        const auto response = httpClient().get("/query?filter=%2");
+
+        REQUIRE(response.statusCode() == 400);
+    }
 }
 
 TEST_CASE("Routing falls back from a failed static branch") {
