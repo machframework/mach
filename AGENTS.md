@@ -33,6 +33,15 @@ Before extending a subsystem, trace its existing implementation and call paths. 
 - Avoid unnecessary allocations, copies, synchronization, and shared ownership, especially in request-processing paths. Do not sacrifice correctness for speculative optimization.
 - Do not claim performance improvements without reproducible measurements.
 
+## File Organization and Extension
+
+- Before creating a new source, header, test, or benchmark file, inspect the relevant directory and its CMake registration. Prefer extending an existing, fitting file over creating another file.
+- When adding tests for an extension or modification to an existing component/model, add the test cases to that component's existing test unit/file if one is already appropriate. Do not create a separate test file merely to isolate the new cases.
+- Apply the same principle to benchmarks: when measuring an extension or modification to an existing component/model, add the benchmark case to the existing, relevant benchmark unit/file if one is already appropriate.
+- Create a new test or benchmark file only when no existing file is a suitable home, or when the new functionality is sufficiently distinct to warrant its own unit. Keep the repository's existing directory and naming conventions.
+- Whenever a new test or benchmark source file is necessary, register it in the appropriate tests/CMakeLists.txt or benchmarks/CMakeLists.txt using the project's existing helper functions and conventions. A file that is not registered will not be built or run as intended.
+- Do not add a new CMake target or registration when extending an existing registered test or benchmark file; update CMake only when the build configuration actually needs to change.
+
 ## Build and Tests
 
 - Inspect the repository's current CI workflows and CMake configuration for authoritative build and test commands.
