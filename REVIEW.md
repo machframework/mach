@@ -20,10 +20,19 @@ Examine the areas relevant to the change, prioritizing:
 6. **Public API compatibility:** unintended breaking changes, inconsistent interfaces, unclear contracts, and missing ownership/lifetime/thread-safety semantics.
 7. **Error handling:** missing or incorrect validation, swallowed errors, incorrect propagation, and incomplete failure paths.
 8. **Performance:** unnecessary allocations or copies, blocking operations, contention, algorithmic regressions, and unsupported performance claims.
-9. **Tests:** missing regression coverage, untested edge cases, weak assertions, nondeterminism, and tests that do not meaningfully verify the behavior.
+9. **Tests and benchmarks:** missing or weak regression coverage, untested edge cases, nondeterminism, invalid benchmark methodology, and tests or benchmarks that do not meaningfully verify or measure the behavior.
 10. **Documentation:** missing or inaccurate documentation for changed public behavior and APIs.
 
 Prioritize correctness and safety over stylistic preferences. Follow the repository's existing conventions; do not request stylistic changes that are already enforced by tooling or are merely personal preference.
+
+## Test and Benchmark Organization
+
+When reviewing tests and benchmarks, verify that new cases follow the repository's file organization:
+
+- If a change extends an existing component or model and a suitable test or benchmark unit already exists, new cases should normally be added to that existing file.
+- A separate test or benchmark file should be introduced only when there is no suitable existing unit or the new functionality is sufficiently distinct to justify one.
+- When a new test or benchmark source file is added, verify that it is registered in the appropriate tests/CMakeLists.txt or benchmarks/CMakeLists.txt, following the existing CMake helper functions and conventions.
+- Do not expect a CMake change when the contributor has simply added cases to an already registered source file.
 
 ## Review Procedure
 
@@ -38,7 +47,6 @@ Prioritize correctness and safety over stylistic preferences. Follow the reposit
 ## Reporting Findings
 
 For each finding:
-
 - State the specific problem and its consequence.
 - Identify the exact changed file and line or a narrow line range.
 - Explain a concrete scenario in which the problem occurs.
