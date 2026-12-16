@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 
 #include <mach/Reply.hpp>
 #include <mach/http/StatusCode.hpp>
@@ -73,6 +74,20 @@ namespace mach
      * @return A 204 No Content reply.
      */
     [[nodiscard]] Reply<> noContent();
+
+    /**
+     * Creates a redirect response to the specified location.
+     *
+     * @param location The redirect target.
+     * @param statusCode The redirect status code. Defaults to 302 Found.
+     *
+     * @return A reply with the specified redirect status and Location header.
+     *
+     * @throws std::invalid_argument If the status code is not a supported redirect status.
+     */
+    [[nodiscard]] Reply<> Redirect(
+        std::string_view location,
+        http::StatusCode statusCode = http::StatusCode::Found);
 
     /**
      * Creates a 400 Bad Request response containing the specified value.

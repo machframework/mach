@@ -234,6 +234,11 @@ namespace mach::detail::dispatching
             TResult res = handlerCallback();
 
             execution.context.response.status(res.statusCode());
+            if constexpr (requires { res.location(); }) {
+                if (const auto& location = res.location(); location) {
+                    execution.context.response.setLocation(*location);
+                }
+            }
 
             using ValueType = TResult::ValueType;
 

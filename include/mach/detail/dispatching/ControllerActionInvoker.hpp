@@ -129,6 +129,11 @@ namespace mach::detail::dispatching
         }();
 
         context.response.status(res.statusCode());
+        if constexpr (requires { res.location(); }) {
+            if (const auto& location = res.location(); location) {
+                context.response.setLocation(*location);
+            }
+        }
 
         using ValueType = TResult::ValueType;
 

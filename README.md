@@ -77,6 +77,10 @@ int main() {
         return mach::ok("Hello from Mach!");
     });
 
+    app.mapGet("/old-path", [] {
+        return mach::Redirect("/");
+    });
+
     return app.run();
 }
 ```

@@ -12,6 +12,7 @@
 #include <mach/Reply.hpp>
 #include <mach/controllers/ControllerBase.hpp>
 #include <mach/controllers/ControllerBuilder.hpp>
+#include <mach/results/Results.hpp>
 
 #include <mach/detail/di/Container.hpp>
 #include <mach/detail/di/Scope.hpp>
@@ -185,6 +186,7 @@ namespace
             builder.mapPost("/body", &InvocationController::body);
 
             builder.mapGet("/created", &InvocationController::createdResult);
+            builder.mapGet("/redirect", &InvocationController::redirect);
         }
 
         mach::Reply<std::string> plain() {
@@ -209,6 +211,10 @@ namespace
 
         mach::Reply<std::string> createdResult() {
             return created("created result");
+        }
+
+        mach::Reply<> redirect() {
+            return mach::Redirect("/invocation/plain", mach::http::StatusCode::TemporaryRedirect);
         }
 
     private:
@@ -456,6 +462,15 @@ TEST_CASE("Controller actions are invoked through HTTP") {
 
         REQUIRE(response.statusCode() == 201);
         REQUIRE(response.body() == "created result");
+    }
+
+    SECTION("Redirect result sets the Location header") {
+        const auto response = httpClient().get("/invocation/redirect");
+        const auto location = response.header("Location");
+
+        REQUIRE(response.statusCode() == 307);
+        REQUIRE(location.has_value());
+        CHECK(*location == "/invocation/plain");
     }
 }
 

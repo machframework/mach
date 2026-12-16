@@ -1,5 +1,7 @@
 #include <mach/results/Results.hpp>
 
+#include <stdexcept>
+
 namespace mach
 {
     Reply<std::string> ok(const char* value) {
@@ -20,6 +22,19 @@ namespace mach
 
     Reply<> noContent() {
         return Reply(http::StatusCode::NoContent);
+    }
+
+    Reply<> Redirect(std::string_view location, http::StatusCode statusCode) {
+        switch (statusCode) {
+        case http::StatusCode::MovedPermanently:
+        case http::StatusCode::Found:
+        case http::StatusCode::SeeOther:
+        case http::StatusCode::TemporaryRedirect:
+        case http::StatusCode::PermanentRedirect:
+            return Reply<>(statusCode, std::string(location));
+        default:
+            throw std::invalid_argument("Redirect requires a supported redirect status code");
+        }
     }
 
     Reply<std::string> badRequest(const char* value) {

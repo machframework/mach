@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <string>
 #include <utility>
 
 #include <mach/http/StatusCode.hpp>
@@ -88,6 +89,14 @@ namespace mach
         explicit Reply(http::StatusCode statusCode);
 
         /**
+         * Initializes a reply with the specified status code and Location header.
+         *
+         * @param statusCode The HTTP status code.
+         * @param location The Location header value.
+         */
+        Reply(http::StatusCode statusCode, std::string location);
+
+        /**
          * Returns the HTTP status code.
          *
          * @return The HTTP status code.
@@ -107,8 +116,17 @@ namespace mach
         [[nodiscard]]
         bool hasValue() const noexcept;
 
+        /**
+         * Returns the Location header value associated with the reply, if any.
+         *
+         * @return The Location header value, or std::nullopt if none was set.
+         */
+        [[nodiscard]]
+        const std::optional<std::string>& location() const noexcept;
+
     private:
         http::StatusCode m_statusCode;
+        std::optional<std::string> m_location;
     };
 
     //==================================================
@@ -139,11 +157,18 @@ namespace mach
 
     inline Reply<>::Reply(http::StatusCode statusCode) : m_statusCode(statusCode) {}
 
+    inline Reply<>::Reply(http::StatusCode statusCode, std::string location)
+        : m_statusCode(statusCode), m_location(std::move(location)) {}
+
     inline http::StatusCode Reply<>::statusCode() const noexcept {
         return m_statusCode;
     }
 
     inline bool Reply<>::hasValue() const noexcept {
         return false;
+    }
+
+    inline const std::optional<std::string>& Reply<>::location() const noexcept {
+        return m_location;
     }
 }

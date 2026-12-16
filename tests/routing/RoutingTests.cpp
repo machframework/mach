@@ -2,6 +2,7 @@
 
 #include <mach/AppBuilder.hpp>
 #include <mach/Context.hpp>
+#include <mach/results/Results.hpp>
 
 #include "support/BeastHttpClient.hpp"
 
@@ -40,6 +41,10 @@ namespace
         void registerRoutes() {
             app_.mapGet("/", [](mach::Context& context) {
                 context.response.body("root");
+            });
+
+            app_.mapGet("/redirect", [] {
+                return mach::Redirect("/static");
             });
 
             app_.mapGet("/static", [](mach::Context& context) {
@@ -652,6 +657,37 @@ TEST_CASE("Routes are matched by HTTP method") {
 
     REQUIRE(response.statusCode() == 200);
     REQUIRE(response.body() == "POST");
+}
+
+TEST_CASE("Redirect helper sets the status and Location header") {
+    ensureServerRunning();
+
+    const auto response = httpClient().get("/redirect");
+
+    CHECK(response.statusCode() == static_cast<int>(mach::http::StatusCode::Found));
+    REQUIRE(response.header("Location").has_value());
+    CHECK(*response.header("Location") == "/static");
+}
+
+TEST_CASE("Redirect helper supports standard redirect status codes") {
+    const std::string location = "/target";
+
+    for (const auto status : {
+             mach::http::StatusCode::MovedPermanently,
+             mach::http::StatusCode::Found,
+             mach::http::StatusCode::SeeOther,
+             mach::http::StatusCode::TemporaryRedirect,
+             mach::http::StatusCode::PermanentRedirect}) {
+        const auto reply = mach::Redirect(location, status);
+
+        CHECK(reply.statusCode() == status);
+        REQUIRE(reply.location().has_value());
+        CHECK(*reply.location() == location);
+    }
+}
+
+TEST_CASE("Redirect helper rejects non-redirect status codes") {
+    CHECK_THROWS_AS(mach::Redirect("/target", mach::http::StatusCode::Ok), std::invalid_argument);
 }
 
 TEST_CASE("Routing falls back from a failed static branch") {

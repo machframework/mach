@@ -84,15 +84,32 @@ namespace testing::http
             http::read(m_stream, buffer, parser);
 
             auto response = parser.release();
+            Headers responseHeaders;
+            for (const auto& field : response.base()) {
+                responseHeaders.emplace(
+                    std::string(field.name_string()),
+                    std::string(field.value()));
+            }
 
-            return Response{static_cast<int>(response.result_int()), std::move(response.body())};
+            return Response{
+                static_cast<int>(response.result_int()),
+                std::move(response.body()),
+                std::move(responseHeaders)};
         }
 
         http::response<http::string_body> response;
 
         http::read(m_stream, buffer, response);
 
-        return Response{static_cast<int>(response.result_int()), std::move(response.body())};
+        Headers responseHeaders;
+        for (const auto& field : response.base()) {
+            responseHeaders.emplace(std::string(field.name_string()), std::string(field.value()));
+        }
+
+        return Response{
+            static_cast<int>(response.result_int()),
+            std::move(response.body()),
+            std::move(responseHeaders)};
     }
 
     BeastHttpClient::Response BeastHttpClient::Impl::get(
@@ -156,8 +173,8 @@ namespace testing::http
         }
     }
 
-    BeastHttpClient::Response::Response(int statusCode, std::string body)
-        : m_statusCode(statusCode), m_body(std::move(body)) {}
+    BeastHttpClient::Response::Response(int statusCode, std::string body, Headers headers)
+        : m_statusCode(statusCode), m_body(std::move(body)), m_headers(std::move(headers)) {}
 
     int BeastHttpClient::Response::statusCode() const noexcept {
         return m_statusCode;
@@ -165,6 +182,17 @@ namespace testing::http
 
     const std::string& BeastHttpClient::Response::body() const noexcept {
         return m_body;
+    }
+
+    std::optional<std::string_view> BeastHttpClient::Response::header(
+        std::string_view name) const {
+        for (const auto& [headerName, value] : m_headers) {
+            if (beast::iequals(headerName, name)) {
+                return value;
+            }
+        }
+
+        return std::nullopt;
     }
 
     BeastHttpClient::BeastHttpClient(std::string host, std::uint16_t port)

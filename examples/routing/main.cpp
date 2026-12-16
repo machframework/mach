@@ -10,6 +10,10 @@ int main() {
         return mach::ok("Home");
     });
 
+    app.mapGet("/old-path", [] {
+        return mach::Redirect("/", mach::http::StatusCode::MovedPermanently);
+    });
+
     app.mapGet("/users/{id:int}", [](mach::Param<int, "id"> id) {
         return mach::ok("User " + std::to_string(*id));
     });

@@ -19,6 +19,7 @@ namespace mach::http
         // 3xx Redirection
         MovedPermanently = 301,
         Found = 302,
+        SeeOther = 303,
         TemporaryRedirect = 307,
         PermanentRedirect = 308,
 
@@ -73,6 +74,9 @@ namespace mach::http
 
         case StatusCode::Found:
             return "Found";
+
+        case StatusCode::SeeOther:
+            return "See Other";
 
         case StatusCode::TemporaryRedirect:
             return "Temporary Redirect";
@@ -143,6 +147,7 @@ namespace mach::http
 
         case StatusCode::MovedPermanently:
         case StatusCode::Found:
+        case StatusCode::SeeOther:
         case StatusCode::TemporaryRedirect:
         case StatusCode::PermanentRedirect:
 
