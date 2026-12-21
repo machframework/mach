@@ -87,6 +87,8 @@ add_library(mach
     src/results/Results.cpp
 
     src/types/uuid.cpp
+ 
+    src/server/distributors/RoundRobinDistributor.cpp
 )
 
 set_target_properties(mach PROPERTIES
