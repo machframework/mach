@@ -2,17 +2,22 @@
 
 #include "ConnectionDistributor.hpp"
 
+#include <atomic>
+#include <memory>
+#include <vector>
+
 namespace mach::detail::server
 {
     class RoundRobinDistributor final : public ConnectionDistributor {
-
+    
     public:
-        explicit RoundRobinDistributor(std::size_t worker_count);
+        explicit RoundRobinDistributor(
+            std::vector<std::unique_ptr<boost::asio::io_context>>& io_contexts);
 
-        std::size_t select_worker() override;
+        boost::asio::io_context& select_worker() override;
 
     private:
-        std::size_t m_worker_count;
-        std::size_t m_next_worker = 0;
+        std::vector<std::unique_ptr<boost::asio::io_context>>& m_io_contexts;
+        std::atomic_size_t m_next_worker{0};
     };
 }

@@ -1,11 +1,14 @@
 #pragma once
 
-#include <cstddef>
+#include <boost/asio/io_context.hpp>
 
-class ConnectionDistributor {
+namespace mach::detail::server
+{
+    class ConnectionDistributor {
+    
+    public:
+        virtual ~ConnectionDistributor() = default;
 
-public:
-    virtual ~ConnectionDistributor() = default;
-
-    virtual std::size_t select_worker() = 0;
-};
+        virtual boost::asio::io_context& select_worker() = 0;
+    };
+}

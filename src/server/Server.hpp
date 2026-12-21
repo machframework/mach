@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/address.hpp>
@@ -47,10 +48,12 @@ namespace mach::detail::server
         void stop();
 
     private:
+        void stop_all_io_contexts();
+
         AppOptions m_appOptions;
 
         boost::asio::ip::tcp::endpoint m_endpoint;
-        boost::asio::io_context m_ioc;
+        std::vector<std::unique_ptr<net::io_context>> m_io_contexts;
         std::shared_ptr<BeastListener> m_listener;
 
         application::Runtime m_runtime;

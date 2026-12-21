@@ -32,15 +32,16 @@ namespace mach::detail::server
 {
     BeastListener::BeastListener(
         const AppOptions& appOptions,
-        net::io_context& ioc,
         const tcp::endpoint& endpoint,
+        net::io_context& acceptor_ioc,
+        ConnectionDistributor& distributor,
         application::Runtime& runtime,
         detail::http::adapter::BeastRequestAdapter& requestAdapter,
         detail::http::adapter::BeastResponseAdapter& responseAdapter,
         const mach::Logger& logger)
-        : m_ioc(ioc), m_acceptor(net::make_strand(ioc)), m_appOptions(appOptions),
-          m_runtime(runtime), m_requestAdapter(requestAdapter), m_responseAdapter(responseAdapter),
-          m_logger(logger) {
+        : m_acceptor(net::make_strand(acceptor_ioc)), m_appOptions(appOptions),
+          m_distributor(distributor), m_runtime(runtime), m_requestAdapter(requestAdapter),
+          m_responseAdapter(responseAdapter), m_logger(logger) {
         beast::error_code ec;
 
         // Open the acceptor
@@ -108,8 +109,10 @@ namespace mach::detail::server
         while (true) {
             beast::error_code ec;
 
+            auto& worker_ioc = m_distributor.select_worker();
+
             tcp::socket socket = co_await m_acceptor.async_accept(
-                net::make_strand(m_ioc),
+                net::make_strand(worker_ioc),
                 net::redirect_error(net::use_awaitable, ec));
 
             if (ec == net::error::operation_aborted || ec == net::error::bad_descriptor ||
@@ -133,7 +136,7 @@ namespace mach::detail::server
                 m_logger);
 
             net::co_spawn(
-                m_ioc,
+                executor,
                 [session]() -> net::awaitable<void> {
                     co_await session->run();
                 },
