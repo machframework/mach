@@ -1,6 +1,7 @@
 {
   "name": "Mach C++20",
   "image": "ghcr.io/machframework/mach-codespaces:latest",
+  "workspaceFolder": "/workspaces/mach/examples",
   "forwardPorts": [3143],
   "portsAttributes": {
     "3143": {
