@@ -23,71 +23,132 @@ include(cmake/Dependencies.cmake)
 # Core library
 # -------------------------
 add_library(mach
+    # -------------------------
+    # Server
+    # -------------------------
     src/server/BeastListener.cpp
     src/server/BeastSession.cpp
     src/server/Server.cpp
+    src/server/distributors/RoundRobinDistributor.cpp
 
-    src/http/Request.cpp
-    src/http/Response.cpp
-    src/http/MediaType.cpp
-    src/http/Context.cpp
-    src/http/ContentLength.cpp
+    # -------------------------
+    # HTTP
+    # -------------------------
     src/http/AuthorizationHeader.cpp
     src/http/ContentDisposition.cpp
+    src/http/ContentLength.cpp
+    src/http/Context.cpp
+    src/http/MediaType.cpp
+    src/http/Request.cpp
+    src/http/Response.cpp
 
+    # -------------------------
+    # Adapters
+    # -------------------------
     src/adapter/inbound/BeastRequestAdapter.cpp
     src/adapter/outbound/BeastResponseAdapter.cpp
 
+    # -------------------------
+    # Application
+    # -------------------------
     src/application/Runtime.cpp
 
-    src/routing/Router.cpp
-    src/routing/RouteTrie.cpp
+    # -------------------------
+    # Routing
+    # -------------------------
     src/routing/RouteConstraint.cpp
+    src/routing/RouteTrie.cpp
+    src/routing/Router.cpp
     src/routing/RoutingMiddleware.cpp
 
+    # -------------------------
+    # Application API
+    # -------------------------
     src/app/App.cpp
     src/app/AppBuilder.cpp
 
+    # -------------------------
+    # Dispatching
+    # -------------------------
     src/dispatching/Dispatcher.cpp
 
-    src/di/Scope.cpp
+    # -------------------------
+    # Dependency Injection
+    # -------------------------
     src/di/Container.cpp
+    src/di/Scope.cpp
 
+    # -------------------------
+    # Middleware
+    # -------------------------
     src/middleware/MiddlewarePipeline.cpp
     src/middleware/Next.cpp
 
+    # -------------------------
+    # Controllers
+    # -------------------------
     src/controllers/ControllerBase.cpp
 
+    # -------------------------
+    # Exceptions
+    # -------------------------
+    src/exceptions/BadRequestException.cpp
+    src/exceptions/ConflictException.cpp
     src/exceptions/ExceptionMiddleware.cpp
-
-    src/diagnostics/TerminateHandler.cpp
-
-    src/logging/Logger.cpp
- 
+    src/exceptions/ForbiddenException.cpp
     src/exceptions/HttpException.cpp
     src/exceptions/NotFoundException.cpp
     src/exceptions/UnauthorizedException.cpp
-    src/exceptions/ForbiddenException.cpp
-    src/exceptions/ConflictException.cpp
-    src/exceptions/BadRequestException.cpp
- 
+
+    # -------------------------
+    # Diagnostics
+    # -------------------------
+    src/diagnostics/TerminateHandler.cpp
+
+    # -------------------------
+    # Logging
+    # -------------------------
+    src/logging/Logger.cpp
+
+    # -------------------------
+    # Validation
+    # -------------------------
     src/validation/ValidationResult.cpp
     src/validation/ValidationUtils.cpp
     src/validation/Validator.cpp
- 
-    src/utility/StringUtils.cpp
-    src/utility/HttpDate.cpp
 
+    # -------------------------
+    # Utilities
+    # -------------------------
+    src/utility/HttpDate.cpp
+    src/utility/StringUtils.cpp
+
+    # -------------------------
+    # CORS
+    # -------------------------
     src/cors/CorsBuilder.cpp
     src/cors/CorsMiddleware.cpp
 
-    src/csrf/CsrfMiddleware.cpp
+    # -------------------------
+    # CSRF
+    # -------------------------
     src/csrf/CsrfBuilder.cpp
+    src/csrf/CsrfMiddleware.cpp
 
+    # -------------------------
+    # Results
+    # -------------------------
     src/results/Results.cpp
 
+    # -------------------------
+    # Types
+    # -------------------------
     src/types/uuid.cpp
 )
+
+if(MSVC)
+    target_compile_options(mach PRIVATE /bigobj)
+endif()
 
 set_target_properties(mach PROPERTIES
     DEBUG_POSTFIX "d"

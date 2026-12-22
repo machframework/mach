@@ -16,6 +16,7 @@
 #include <boost/beast/http.hpp>
 
 #include "adapter/inbound/BeastRequestAdapter.hpp"
+#include "distributors/ConnectionDistributor.hpp"
 
 namespace mach
 {
@@ -32,14 +33,13 @@ namespace mach::detail::server
 
     // Accepts incoming connections and launches the sessions
     class BeastListener : public std::enable_shared_from_this<BeastListener> {
-        net::io_context& m_ioc;
-        tcp::acceptor m_acceptor;
 
     public:
         BeastListener(
             const AppOptions& appOptions,
-            net::io_context& ioc,
             const tcp::endpoint& endpoint,
+            net::io_context& acceptor_ioc,
+            ConnectionDistributor& distributor,
             application::Runtime& runtime,
             detail::http::adapter::BeastRequestAdapter& requestAdapter,
             detail::http::adapter::BeastResponseAdapter& responseAdapter,
@@ -59,5 +59,8 @@ namespace mach::detail::server
         detail::http::adapter::BeastResponseAdapter& m_responseAdapter;
 
         const mach::Logger& m_logger;
+
+        tcp::acceptor m_acceptor;
+        ConnectionDistributor& m_distributor;
     };
 }

@@ -115,39 +115,39 @@ namespace mach
     int App::Impl::run() {
         detail::server::Server* server = nullptr;
 
-        {
-            std::lock_guard lock(m_serverMutex);
-
-            if (m_state == AppState::Running) {
-                throw std::logic_error("The application is already running");
-            }
-
-            if (m_state != AppState::Ready) {
-                throw std::logic_error("The application has already run");
-            }
-
-            // This is redundant if state is authoritative.
-            if (m_server) {
-                throw std::logic_error("The application is already running");
-            }
-
-            m_container.addSingletonInstance<detail::routing::Router>(std::move(m_router));
-
-            m_container.finalizeRegistrations();
-
-            m_server = std::make_unique<detail::server::Server>(
-                std::move(m_appOptions),
-                std::move(m_container),
-                std::move(m_middlewarePipeline),
-                m_logger);
-
-            server = m_server.get();
-            m_state = AppState::Running;
-        }
-
         int result = 0;
 
         try {
+            {
+                std::lock_guard lock(m_serverMutex);
+
+                if (m_state == AppState::Running) {
+                    throw std::logic_error("The application is already running");
+                }
+                if (m_state != AppState::Ready) {
+                    throw std::logic_error("The application has already run");
+                }
+                if (m_server) {
+                    throw std::logic_error("The application is already running");
+                }
+
+                m_container.addSingletonInstance<detail::routing::Router>(std::move(m_router));
+
+                m_container.finalizeRegistrations();
+
+                m_server = std::make_unique<detail::server::Server>(
+                    std::move(m_appOptions),
+                    std::move(m_container),
+                    std::move(m_middlewarePipeline),
+                    m_logger);
+
+                server = m_server.get();
+
+                server->initialize();
+
+                m_state = AppState::Running;
+            }
+
             server->run();
         } catch (const std::exception& exception) {
             m_logger.error("Mach error: {}", exception.what());

@@ -379,3 +379,21 @@ add_mach_catch_test(
     UuidTests
     types/UuidTests.cpp
 )
+
+# Server
+
+add_mach_catch_test(
+    ServerTests
+    server/ServerTests.cpp
+)
+
+add_mach_catch_test(
+    ConnectionDistributorTests
+    server/ConnectionDistributorTests.cpp
+)
+
+target_include_directories(
+    ConnectionDistributorTests
+    PRIVATE
+        ${MACH_BOOST_INCLUDE_DIR}
+)
