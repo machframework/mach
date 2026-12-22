@@ -73,7 +73,7 @@ Download the latest installation packages from the [GitHub Releases](https://git
 sudo apt install ./mach_1.1.0_amd64.deb
 ```
 
-Mach supports Ubuntu 24.04 and later (x64) with GCC 13.3+ or Clang 17.0.6+.
+Mach supports Ubuntu 24.04 and later (x64) with GCC 13.3+ or Clang 17.0.6+. SHA-256 checksums are provided alongside the installation packages.
 
 ### Create and run an application
 
@@ -95,6 +95,7 @@ See the [Installation Guide](https://machframework.dev/getting-started/installat
 - First-class UUID support
 - Comprehensive HTTP request and response convenience APIs
 - Configurable HTTP request limits
+- SI and IEC byte-size literals
 - Declarative request validation
 - Middleware
 - CORS and CSRF protection
