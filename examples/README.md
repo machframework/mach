@@ -21,7 +21,7 @@ If you are using the provided GitHub Codespaces environment, the project is conf
 
 Source: [quick_start/main.cpp](quick_start/main.cpp)
 
-Run the `mach_quick_start` executable. It registers `POST /users`, binds the JSON request body directly to a C++ type, and serializes a typed response.
+Run `./build/examples/mach_quick_start` (on Windows, run `build\\examples\\mach_quick_start.exe`). It registers `POST /users`, binds the JSON request body directly to a C++ type, and serializes a typed response.
 
 ```bash
 curl -X POST http://localhost:3143/users \
@@ -33,13 +33,13 @@ curl -X POST http://localhost:3143/users \
 
 Source: [body_binding/main.cpp](body_binding/main.cpp)
 
-Run the `mach_body_binding` executable. It demonstrates the same body-binding mechanism with a focused request/response model.
+Run `./build/examples/mach_body_binding` (on Windows, run `build\\examples\\mach_body_binding.exe`). It demonstrates the same body-binding mechanism with a focused request/response model.
 
 ## Query parameter binding
 
 Source: [query_parameters/main.cpp](query_parameters/main.cpp)
 
-Run the `mach_query_parameters` executable and try:
+Run `./build/examples/mach_query_parameters` (on Windows, run `build\\examples\\mach_query_parameters.exe`) and try:
 
 ```bash
 curl "http://localhost:3143/search?q=mach&page=2"
