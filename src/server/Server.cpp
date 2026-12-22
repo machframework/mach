@@ -9,7 +9,6 @@
 
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/detached.hpp>
-#include <boost/asio/signal_set.hpp>
 
 #include <mach/Logger.hpp>
 
@@ -41,42 +40,42 @@ namespace mach::detail::server
         return m_appOptions.threadCount;
     }
 
-    void Server::run() {
+    void Server::initialize() {
         m_io_contexts.reserve(m_appOptions.threadCount);
 
         for (std::size_t i = 0; i < m_appOptions.threadCount; ++i) {
             m_io_contexts.push_back(std::make_unique<net::io_context>(1));
         }
 
-        std::vector<net::executor_work_guard<net::io_context::executor_type>> work_guards;
-        work_guards.reserve(m_appOptions.threadCount);
+        m_work_guards.reserve(m_appOptions.threadCount);
 
         for (auto& ioc : m_io_contexts) {
-            work_guards.emplace_back(net::make_work_guard(*ioc));
+            m_work_guards.emplace_back(net::make_work_guard(*ioc));
         }
 
-        auto connectionDistributor = std::make_unique<RoundRobinDistributor>(m_io_contexts);
+        m_connectionDistributor = std::make_unique<RoundRobinDistributor>(m_io_contexts);
 
         m_listener = std::make_shared<BeastListener>(
             m_appOptions,
             m_endpoint,
             *m_io_contexts.front(),
-            *connectionDistributor,
+            *m_connectionDistributor,
             m_runtime,
             m_requestAdapter,
             m_responseAdapter,
             m_logger);
 
-        // configure signals
-        net::signal_set signals(m_io_contexts[0]->get_executor(), SIGINT, SIGTERM);
-        signals.async_wait([this](boost::system::error_code ec, int) {
+        m_signals = std::make_unique<net::signal_set>(m_io_contexts[0]->get_executor(), SIGINT, SIGTERM);
+        m_signals->async_wait([this](boost::system::error_code ec, int) {
             if (!ec) {
                 stop();
             }
         });
 
         net::co_spawn(*m_io_contexts[0], m_listener->run(), net::detached);
+    }
 
+    void Server::run() {
         // Run the I/O service on the requested number of threads
         std::vector<std::thread> threads;
         threads.reserve(m_appOptions.threadCount - 1);

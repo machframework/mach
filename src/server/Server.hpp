@@ -8,6 +8,7 @@
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/address.hpp>
 #include <boost/asio/ip/tcp.hpp>
+#include <boost/asio/signal_set.hpp>
 
 #include <mach/AppOptions.hpp>
 
@@ -17,6 +18,7 @@
 #include "adapter/inbound/BeastRequestAdapter.hpp"
 #include "adapter/outbound/BeastResponseAdapter.hpp"
 #include "application/Runtime.hpp"
+#include "distributors/ConnectionDistributor.hpp"
 
 namespace mach
 {
@@ -44,6 +46,7 @@ namespace mach::detail::server
         std::uint16_t port() const noexcept;
         std::size_t threadCount() const noexcept;
 
+        void initialize();
         void run();
         void stop();
 
@@ -54,7 +57,10 @@ namespace mach::detail::server
 
         boost::asio::ip::tcp::endpoint m_endpoint;
         std::vector<std::unique_ptr<net::io_context>> m_io_contexts;
+        std::vector<net::executor_work_guard<net::io_context::executor_type>> m_work_guards;
+        std::unique_ptr<ConnectionDistributor> m_connectionDistributor;
         std::shared_ptr<BeastListener> m_listener;
+        std::unique_ptr<net::signal_set> m_signals;
 
         application::Runtime m_runtime;
         detail::http::adapter::BeastRequestAdapter m_requestAdapter;
