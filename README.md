@@ -17,6 +17,7 @@ A complete endpoint can be written with typed JSON body binding and a strongly t
 
 ```cpp
 #include <string>
+
 #include <mach/mach.hpp>
 
 struct CreateUserRequest {
