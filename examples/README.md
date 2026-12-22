@@ -12,22 +12,28 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
   -DMACH_BUILD_TESTS=OFF \
   -DMACH_BUILD_BENCHMARKS=OFF
 
-cmake --build build --target mach_body_binding mach_query_parameters
+cmake --build build --target mach_quick_start mach_body_binding mach_query_parameters
 ```
 
 If you are using the provided GitHub Codespaces environment, the project is configured automatically when the Codespace is created.
 
-## Request body binding
+## Quick start: a typed JSON endpoint
 
-Source: [body_binding/main.cpp](body_binding/main.cpp)
+Source: [quick_start/main.cpp](quick_start/main.cpp)
 
-Run the `mach_body_binding` executable. It registers `POST /users` and binds the JSON request body directly to a C++ type.
+Run the `mach_quick_start` executable. It registers `POST /users`, binds the JSON request body directly to a C++ type, and serializes a typed response.
 
 ```bash
 curl -X POST http://localhost:3143/users \
   -H "Content-Type: application/json" \
   -d '{"name":"Ada","age":36}'
 ```
+
+## Request body binding
+
+Source: [body_binding/main.cpp](body_binding/main.cpp)
+
+Run the `mach_body_binding` executable. It demonstrates the same body-binding mechanism with a focused request/response model.
 
 ## Query parameter binding
 
