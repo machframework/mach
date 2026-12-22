@@ -1,5 +1,7 @@
 FROM mcr.microsoft.com/devcontainers/cpp:1-ubuntu-24.04
 
+LABEL org.opencontainers.image.source="https://github.com/machframework/mach"
+
 ARG MACH_VERSION=1.1.0
 ARG BOOST_VERSION=1.92.0
 
