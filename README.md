@@ -64,7 +64,7 @@ Results are workload- and environment-dependent. See the [benchmark results and 
 
 ### Try Mach in your browser
 
-Open this repository in [GitHub Codespaces](https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=machframework/mach) to get a preconfigured C++20 environment. No local compiler or dependency installation is required.
+Open this repository in [GitHub Codespaces](https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=machframework/mach) to get a preconfigured C++20 environment. No local compiler or dependency installation is required. Codespaces usage is subject to each visitor's GitHub account quota and billing; see [GitHub's current included usage](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces).
 
 ### Install locally
 
