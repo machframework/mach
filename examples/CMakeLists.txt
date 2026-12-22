@@ -72,3 +72,8 @@ add_mach_example(
     mach_routing
     routing/main.cpp
 )
+
+add_mach_example(
+    mach_quick_start
+    quick_start/main.cpp
+)
