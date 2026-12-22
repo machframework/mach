@@ -5,93 +5,101 @@
 [![License](https://img.shields.io/github/license/machframework/mach)](https://github.com/machframework/mach/blob/main/LICENSE)
 [![Windows CI](https://github.com/machframework/mach/actions/workflows/ci-windows.yml/badge.svg?branch=main)](https://github.com/machframework/mach/actions/workflows/ci-windows.yml)
 [![Linux CI](https://github.com/machframework/mach/actions/workflows/ci-linux.yml/badge.svg?branch=main)](https://github.com/machframework/mach/actions/workflows/ci-linux.yml)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=machframework/mach)
 
-A modern C++ web framework.
+**A modern, high-performance C++20 web framework.**
 
-Mach is a fast, lightweight web framework for building HTTP APIs in modern C++. It provides routing, controllers, request binding, validation, middleware, security utilities, configuration, logging, and more through a clean, type-safe API.
+Mach brings expressive, type-safe HTTP API development to modern C++—with minimal APIs, automatic request binding, validation, middleware, dependency injection, and a high-performance server built on Boost.Asio and Boost.Beast.
 
-## Installation
+## See Mach in action
 
-Download the latest installation packages from the [GitHub Releases](https://github.com/machframework/mach/releases/latest) page.
-
-### Windows
-
-Download and run the latest Mach `.msi` installer.
-
-Mach supports **Windows 10 and later (x64)** with **MSVC**.
-
-To build Mach applications, you will need:
-
-- CMake 3.20 or later
-- MSVC C++ Build Tools with C++20 support
-- Windows SDK
-
-The Mach CLI also requires the Microsoft Visual C++ Redistributable.
-
-### Ubuntu
-
-Install the latest Mach `.deb` package:
-
-```bash
-sudo apt install ./mach_1.1.0_amd64.deb
-```
-
-Mach supports **Ubuntu 24.04 and later (x64)** with **GCC 13.3+ or Clang 17.0.6+**.
-
-To build Mach applications, install the required development tools:
-
-```bash
-sudo apt update
-sudo apt install build-essential cmake
-```
-
-SHA-256 checksums are provided alongside the installation packages for integrity verification.
-
-See the [Installation Guide](https://machframework.dev/getting-started/installation/) for detailed installation instructions.
-
-## Quick Start
-
-Create a new Mach project:
-
-```bash
-mach new hello-mach
-cd hello-mach
-```
-
-Build and run it:
-
-```bash
-mach run
-```
-
-A minimal Mach application looks like this:
+A complete endpoint can be written with typed JSON body binding and a strongly typed response:
 
 ```cpp
+#include <string>
+
 #include <mach/mach.hpp>
+
+struct CreateUserRequest {
+    std::string name;
+    int age;
+};
+
+MACH_DEFINE_JSON(CreateUserRequest, name, age)
+
+struct UserProfile {
+    std::string name;
+    int age;
+    bool adult;
+};
+
+MACH_DEFINE_JSON(UserProfile, name, age, adult)
 
 int main() {
     mach::AppBuilder builder;
     auto app = builder.build();
 
-    app.mapGet("/", [] {
-        return mach::ok("Hello from Mach!");
+    app.mapPost("/users", [](mach::Body<CreateUserRequest> body) {
+        return mach::ok(
+            UserProfile{.name = body->name, .age = body->age, .adult = body->age >= 18});
     });
 
     return app.run();
 }
 ```
 
+The framework handles JSON deserialization, handler argument binding, and response serialization. No manual request parsing or JSON plumbing is needed in the endpoint.
+
+## Performance
+
+Mach v1.1.0 achieves:
+
+- **300,000+ requests per second** in peak benchmark measurements.
+- **250,000+ requests per second** in median throughput across all seven standard framework benchmark workloads.
+- Improved throughput, average latency, and p99 latency across all seven standard workloads compared with Mach v1.0.0.
+
+Results are workload- and environment-dependent. See the [benchmark results and methodology](https://machframework.dev/benchmarks/) for the measured workloads, environment, and limitations.
+
+## Get started
+
+### Try Mach in your browser
+
+Open this repository in [GitHub Codespaces](https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=machframework/mach) to get a preconfigured C++20 environment. No local compiler or dependency installation is required.
+
+### Install locally
+
+Download the latest installation packages from the [GitHub Releases](https://github.com/machframework/mach/releases/latest) page.
+
+**Windows:** Download and run the latest Mach `.msi` installer. Mach supports Windows 10 and later (x64) with MSVC.
+
+**Ubuntu:** Install the latest `.deb` package:
+
+```bash
+sudo apt install ./mach_1.1.0_amd64.deb
+```
+
+Mach supports Ubuntu 24.04 and later (x64) with GCC 13.3+ or Clang 17.0.6+.
+
+### Create and run an application
+
+```bash
+mach new hello-mach
+cd hello-mach
+mach run
+```
+
+See the [Installation Guide](https://machframework.dev/getting-started/installation/) for prerequisites and detailed instructions.
+
 ## Features
 
-- High-performance HTTP server built for modern C++
+- High-performance HTTP server built on Boost.Asio and Boost.Beast
 - Minimal APIs and controllers
 - Flexible routing with typed route constraints
-- Automatic request binding from bodies, route parameters, and query parameters
+- Automatic request binding from JSON bodies, route parameters, and query parameters
 - JSON serialization and deserialization
 - First-class UUID support
 - Comprehensive HTTP request and response convenience APIs
 - Configurable HTTP request limits
-- SI and IEC byte-size literals
 - Declarative request validation
 - Middleware
 - CORS and CSRF protection
@@ -101,6 +109,21 @@ int main() {
 - CMake integration
 - Command-line tooling for creating, building, and running projects
 
+## Examples
+
+The [examples directory](examples/) contains focused, buildable applications demonstrating:
+
+- [Hello world](examples/hello_world/main.cpp)
+- [Request body binding](examples/body_binding/main.cpp)
+- [Query parameter binding](examples/query_parameters/main.cpp)
+- [Typed routing](examples/routing/main.cpp)
+- [Controllers](examples/controllers/main.cpp)
+- [Middleware](examples/middleware/main.cpp)
+- [Dependency injection](examples/dependency_injection/main.cpp)
+- [Validation](examples/validation/main.cpp)
+
+See [examples/README.md](examples/README.md) for build and run instructions.
+
 ## Platforms
 
 | Platform | Toolchain  | Support   |
@@ -108,29 +131,11 @@ int main() {
 | Windows  | MSVC       | Supported |
 | Ubuntu   | GCC, Clang | Supported |
 
-Mach is continuously tested across supported platforms and toolchains through GitHub Actions.
-
-Additional platforms and toolchains may be supported in future releases.
+Mach is continuously tested across supported platforms and toolchains through GitHub Actions. Additional platforms and toolchains may be supported in future releases.
 
 ## Documentation
 
-Full documentation, guides, tutorials, and the API reference are available at:
-
-**https://machframework.dev**
-
-## Benchmarks
-
-Mach is designed to provide high HTTP throughput while keeping its API simple and expressive.
-
-Mach v1.1.0 achieves:
-
-- **300,000+ requests per second** in peak benchmark measurements.
-- **250,000+ requests per second** in median throughput across all seven standard framework benchmark workloads.
-- Improved throughput, average latency, and p99 latency across all seven standard workloads compared with Mach v1.0.0.
-
-Results are workload- and environment-dependent.
-
-See the [Benchmarks](https://machframework.dev/benchmarks/) documentation for detailed results, methodology, benchmark environment, and limitations.
+Full documentation, guides, tutorials, and the API reference are available at **[machframework.dev](https://machframework.dev)**.
 
 ## Contributing
 
