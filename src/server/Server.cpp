@@ -43,8 +43,14 @@ namespace mach::detail::server
     void Server::initialize() {
         m_io_contexts.reserve(m_appOptions.threadCount);
 
+        constexpr auto asioConfig =
+            "scheduler.concurrency_hint=1\n"
+            "reactor.preallocated_io_objects=32";
+
         for (std::size_t i = 0; i < m_appOptions.threadCount; ++i) {
-            m_io_contexts.push_back(std::make_unique<net::io_context>(1));
+            m_io_contexts.push_back(
+                std::make_unique<net::io_context>(
+                    net::config_from_string{asioConfig}));
         }
 
         m_work_guards.reserve(m_appOptions.threadCount);
