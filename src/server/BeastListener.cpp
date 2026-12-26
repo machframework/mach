@@ -112,7 +112,7 @@ namespace mach::detail::server
             auto& worker_ioc = m_distributor.select_worker();
 
             tcp::socket socket = co_await m_acceptor.async_accept(
-                net::make_strand(worker_ioc),
+                worker_ioc.get_executor(),
                 net::redirect_error(net::use_awaitable, ec));
 
             if (ec == net::error::operation_aborted || ec == net::error::bad_descriptor ||

@@ -126,6 +126,44 @@ TEST_CASE("Server handles requests with a single worker", "[server]") {
     REQUIRE(response.body() == "OK");
 }
 
+TEST_CASE("Server handles concurrent connections with a single worker", "[server]") {
+    constexpr std::size_t clientCount = 8;
+    constexpr std::size_t requestsPerClient = 25;
+
+    ServerFixture server(3152, 1);
+
+    std::atomic_size_t successfulRequests{0};
+    std::atomic_size_t failedClients{0};
+
+    std::vector<std::thread> clients;
+    clients.reserve(clientCount);
+
+    for (std::size_t i = 0; i < clientCount; ++i) {
+        clients.emplace_back([&] {
+            try {
+                testing::http::BeastHttpClient client("127.0.0.1", server.port());
+
+                for (std::size_t j = 0; j < requestsPerClient; ++j) {
+                    const auto response = client.get("/health");
+
+                    if (response.statusCode() == 200 && response.body() == "OK") {
+                        successfulRequests.fetch_add(1, std::memory_order_relaxed);
+                    }
+                }
+            } catch (...) {
+                failedClients.fetch_add(1, std::memory_order_relaxed);
+            }
+        });
+    }
+
+    for (auto& client : clients) {
+        client.join();
+    }
+
+    REQUIRE(failedClients.load() == 0);
+    REQUIRE(successfulRequests.load() == clientCount * requestsPerClient);
+}
+
 TEST_CASE("Server handles requests with multiple workers", "[server]") {
     ServerFixture server(3145, 4);
 
