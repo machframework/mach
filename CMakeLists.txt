@@ -11,6 +11,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+option(MACH_BUILD_TESTS "Build Mach tests" ON)
+
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
@@ -292,7 +294,6 @@ endif()
 # Optional components
 # -------------------------
 option(MACH_BUILD_EXAMPLES "Build Mach examples" ON)
-option(MACH_BUILD_TESTS "Build Mach tests" ON)
 option(MACH_BUILD_BENCHMARKS "Build Mach benchmarks" ON)
 
 if(MACH_BUILD_EXAMPLES)

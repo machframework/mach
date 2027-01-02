@@ -124,7 +124,8 @@ namespace
 
     class BindingServer {
     public:
-        BindingServer() : m_app(mach::AppBuilder().addController<BindingController>().build()) {
+        BindingServer()
+            : m_app(mach::AppBuilder().port(0).addController<BindingController>().build()) {
             registerEndpoints();
 
             m_thread = std::thread([this] {
@@ -144,6 +145,10 @@ namespace
 
         BindingServer(const BindingServer&) = delete;
         BindingServer& operator=(const BindingServer&) = delete;
+
+        [[nodiscard]] std::uint16_t port() const noexcept {
+            return m_app.port();
+        }
 
     private:
         void registerEndpoints() {
@@ -171,10 +176,15 @@ namespace
         void waitUntilReady() {
             constexpr int attempts = 100;
 
-            BeastHttpClient client;
-
             for (int i = 0; i < attempts; ++i) {
                 try {
+                    const auto port = m_app.port();
+                    if (port == 0) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                        continue;
+                    }
+
+                    BeastHttpClient client("127.0.0.1", port);
                     (void)client.get("/binding/no-body");
                     return;
                 } catch (...) {
@@ -195,7 +205,7 @@ namespace
     }
 
     BeastHttpClient& httpClient() {
-        static BeastHttpClient client;
+        static BeastHttpClient client("127.0.0.1", bindingServer().port());
         return client;
     }
 

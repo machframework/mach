@@ -247,6 +247,7 @@ namespace
         ControllerServer()
             : m_app(
                   mach::AppBuilder()
+                      .port(0)
                       .addScoped<InvocationService>()
                       .addController<InvocationController, InvocationService>()
                       .build()) {
@@ -268,14 +269,23 @@ namespace
         ControllerServer(const ControllerServer&) = delete;
         ControllerServer& operator=(const ControllerServer&) = delete;
 
+        [[nodiscard]] std::uint16_t port() const noexcept {
+            return m_app.port();
+        }
+
     private:
         void waitUntilReady() {
             constexpr int attempts = 100;
 
-            testing::http::BeastHttpClient client;
-
             for (int i = 0; i < attempts; ++i) {
                 try {
+                    const auto port = m_app.port();
+                    if (port == 0) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                        continue;
+                    }
+
+                    testing::http::BeastHttpClient client("127.0.0.1", port);
                     (void)client.get("/invocation/plain");
                     return;
                 } catch (...) {
@@ -300,7 +310,9 @@ namespace
     }
 
     testing::http::BeastHttpClient& httpClient() {
-        static testing::http::BeastHttpClient client;
+        static testing::http::BeastHttpClient client(
+            "127.0.0.1",
+            controllerServer().port());
         return client;
     }
 }

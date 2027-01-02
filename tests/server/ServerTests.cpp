@@ -21,10 +21,10 @@ namespace
 
     class ServerFixture {
     public:
-        ServerFixture(std::uint16_t port, std::size_t threadCount)
+        explicit ServerFixture(std::size_t threadCount)
             : app_(
                   mach::AppBuilder()
-                      .port(port)
+                      .port(0)
                       .threadCount(threadCount)
                       .installTerminateHandler(false)
                       .build()) {
@@ -86,15 +86,20 @@ namespace
         void waitUntilReady() {
             constexpr int attempts = 100;
 
-            testing::http::BeastHttpClient client("127.0.0.1", app_.port());
-
             for (int i = 0; i < attempts; ++i) {
                 if (runReturned()) {
                     rethrowRunException();
                     throw std::runtime_error("Mach server stopped before becoming ready");
                 }
 
+                const auto port = app_.port();
+                if (port == 0) {
+                    std::this_thread::sleep_for(10ms);
+                    continue;
+                }
+
                 try {
+                    testing::http::BeastHttpClient client("127.0.0.1", port);
                     const auto response = client.get("/health");
 
                     if (response.statusCode() == 200 && response.body() == "OK") {
@@ -116,8 +121,9 @@ namespace
 }
 
 TEST_CASE("Server handles requests with a single worker", "[server]") {
-    ServerFixture server(3144, 1);
+    ServerFixture server(1);
 
+    REQUIRE(server.port() != 0);
     testing::http::BeastHttpClient client("127.0.0.1", server.port());
 
     const auto response = client.get("/health");
@@ -130,7 +136,7 @@ TEST_CASE("Server handles concurrent connections with a single worker", "[server
     constexpr std::size_t clientCount = 8;
     constexpr std::size_t requestsPerClient = 25;
 
-    ServerFixture server(3152, 1);
+    ServerFixture server(1);
 
     std::atomic_size_t successfulRequests{0};
     std::atomic_size_t failedClients{0};
@@ -165,7 +171,7 @@ TEST_CASE("Server handles concurrent connections with a single worker", "[server
 }
 
 TEST_CASE("Server handles requests with multiple workers", "[server]") {
-    ServerFixture server(3145, 4);
+    ServerFixture server(4);
 
     testing::http::BeastHttpClient client("127.0.0.1", server.port());
 
@@ -179,7 +185,7 @@ TEST_CASE("Server handles concurrent connections with multiple workers", "[serve
     constexpr std::size_t clientCount = 8;
     constexpr std::size_t requestsPerClient = 25;
 
-    ServerFixture server(3146, 4);
+    ServerFixture server(4);
 
     std::atomic_size_t successfulRequests{0};
     std::atomic_size_t failedClients{0};
@@ -214,7 +220,7 @@ TEST_CASE("Server handles concurrent connections with multiple workers", "[serve
 }
 
 TEST_CASE("Server stops cleanly with multiple workers", "[server][lifecycle]") {
-    ServerFixture server(3147, 4);
+    ServerFixture server(4);
 
     server.stop();
 
@@ -223,7 +229,7 @@ TEST_CASE("Server stops cleanly with multiple workers", "[server][lifecycle]") {
 }
 
 TEST_CASE("Server stops cleanly while idle", "[server][lifecycle]") {
-    ServerFixture server(3148, 4);
+    ServerFixture server(4);
 
     // The readiness request has completed; no clients remain connected.
     server.stop();
@@ -233,7 +239,7 @@ TEST_CASE("Server stops cleanly while idle", "[server][lifecycle]") {
 }
 
 TEST_CASE("Server stop can be called multiple times", "[server][lifecycle]") {
-    ServerFixture server(3149, 4);
+    ServerFixture server(4);
 
     REQUIRE_NOTHROW(server.stop());
     REQUIRE_NOTHROW(server.stop());
@@ -247,7 +253,7 @@ TEST_CASE("Server stops cleanly after concurrent request activity", "[server][li
     constexpr std::size_t clientCount = 8;
     constexpr std::size_t requestsPerClient = 25;
 
-    ServerFixture server(3150, 4);
+    ServerFixture server(4);
 
     std::atomic_size_t successfulRequests{0};
 
@@ -288,7 +294,7 @@ TEST_CASE("Server supports repeated start and stop cycles", "[server][lifecycle]
     constexpr std::size_t cycleCount = 3;
 
     for (std::size_t i = 0; i < cycleCount; ++i) {
-        ServerFixture server(3151, 4);
+        ServerFixture server(4);
 
         testing::http::BeastHttpClient client("127.0.0.1", server.port());
 

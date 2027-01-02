@@ -105,6 +105,10 @@ namespace mach::detail::server
         m_acceptor.close(ec);
     }
 
+    std::uint16_t BeastListener::port() const {
+        return m_acceptor.local_endpoint().port();
+    }
+
     net::awaitable<void> BeastListener::do_accept() {
         while (true) {
             beast::error_code ec;

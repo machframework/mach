@@ -71,6 +71,8 @@ namespace mach::detail::server
             m_responseAdapter,
             m_logger);
 
+        m_appOptions.port = m_listener->port();
+
         m_signals = std::make_unique<net::signal_set>(m_io_contexts[0]->get_executor(), SIGINT, SIGTERM);
         m_signals->async_wait([this](boost::system::error_code ec, int) {
             if (!ec) {

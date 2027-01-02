@@ -28,7 +28,7 @@ namespace testing::http
             std::string m_body;
         };
 
-        BeastHttpClient(std::string host = "127.0.0.1", std::uint16_t port = 3143);
+        BeastHttpClient(std::string host, std::uint16_t port);
 
         ~BeastHttpClient();
 
