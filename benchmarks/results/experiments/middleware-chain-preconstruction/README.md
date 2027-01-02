@@ -2,21 +2,21 @@
 
 ## Purpose
 
-Determine whether constructing Mach's middleware execution chain once, when the `Dispatcher` is created, reduces per-request overhead compared with rebuilding the chain for every request.
+Evaluate whether constructing Mach's middleware execution chain once, when the `Dispatcher` is created, reduces per-request overhead compared with rebuilding the chain for every request.
 
-A follow-up variation also evaluates whether avoiding a copy of the already-constructed downstream continuation provides an additional benefit.
+The experiment also evaluates a follow-up optimization: capturing the already-constructed downstream continuation by reference instead of copying it when creating `mach::Next`.
 
-## What is being tested
+## What Is Being Tested
 
-The experiment compares three implementations:
+Three implementations were compared:
 
-1. **Baseline** — the original implementation, which constructs the nested middleware continuation chain inside the request-dispatch path.
+1. **Baseline** — constructs the nested middleware continuation chain inside the request-dispatch path.
 2. **Preconstructed pipeline** — `MiddlewarePipeline::build()` constructs the chain once. `Dispatcher` retains the resulting `InternalNext` and invokes it for each request.
 3. **Preconstructed pipeline with reference capture** — retains the preconstructed chain and changes the `mach::Next` callback to capture the downstream `InternalNext` by reference (`&next`) rather than copying it (`next = next`).
 
-The third variation builds on the second. The preconstructed pipeline is the implementation selected for adoption in Mach; the reference-capture variation is retained as a separate comparison.
+The third variation combines both optimizations. **This is the implementation included in Mach and selected for adoption.**
 
-### Tested commits
+### Tested Commits
 
 | Configuration | Commit |
 |---|---|
@@ -26,7 +26,7 @@ The third variation builds on the second. The preconstructed pipeline is the imp
 
 ## Methodology
 
-Benchmarks were run with `wrk` using the Mach `FrameworkBenchmarks` server.
+Benchmarks were run with `wrk` against the Mach `FrameworkBenchmarks` server.
 
 - Threads: 16
 - Connections: 100
@@ -34,13 +34,12 @@ Benchmarks were run with `wrk` using the Mach `FrameworkBenchmarks` server.
 - Full endpoint benchmark: 5 measured runs of 30 seconds per endpoint
 - Full endpoint suite: seven HTTP scenarios
 - Stability validation: 10 minutes each for plaintext, minimal API, and controller DI
-- The full endpoint suite used the same benchmark configuration for both preconstructed variants.
 
-The focused plaintext benchmark was run once for the baseline and preconstructed pipeline, and twice for the reference-capture variant. The reference-capture variant's first focused run was notably lower than its repeat run, so both are retained rather than selecting only the better result.
+The focused plaintext benchmark was run once for the baseline and preconstructed pipeline, and twice for the reference-capture implementation. The first reference-capture run was notably lower than the repeat run. Both sessions are retained to show the observed variability.
 
 ## Results
 
-### Focused plaintext benchmark
+### Focused Plaintext Benchmark
 
 Median throughput from each five-run session:
 
@@ -51,11 +50,13 @@ Median throughput from each five-run session:
 | Preconstructed pipeline + reference capture (first run) | `76ee8b3` | 509,183 | 502,227–527,467 |
 | Preconstructed pipeline + reference capture (repeat run) | `76ee8b3` | 543,543 | 525,603–552,985 |
 
-The preconstructed-pipeline run was approximately **2.0% faster** than the baseline by median throughput. The reference-capture repeat was approximately **2.3% faster** than the baseline, while its first run was approximately **4.1% slower**. This spread demonstrates meaningful run-to-run variability; the focused results alone do not establish an independent performance gain from reference capture.
+The preconstructed-pipeline run was approximately **2.0% faster** than the baseline by median throughput. The reference-capture repeat was approximately **2.3% faster** than the baseline, while its first run was approximately **4.1% slower**.
 
-### Full endpoint benchmark
+The variation between the two reference-capture sessions demonstrates meaningful run-to-run variability. These focused measurements do not independently establish the performance benefit of reference capture.
 
-The full endpoint suite was run for both preconstructed variants. The table compares their median throughput:
+### Full Endpoint Benchmark
+
+The full endpoint suite was run for both preconstructed implementations. The table compares their median throughput:
 
 | Scenario | Method and path | Preconstructed pipeline (req/s) | With reference capture (req/s) | Difference |
 |---|---|---:|---:|---:|
@@ -67,13 +68,13 @@ The full endpoint suite was run for both preconstructed variants. The table comp
 | Controller | `POST /controller/users/42/direct` | 401,503 | 402,716 | +0.3% |
 | Controller DI | `POST /controller/users/42/service` | 401,545 | 405,108 | +0.9% |
 
-All seven endpoint medians were higher in the reference-capture run. These are comparisons between separate benchmark sessions, not interleaved or paired measurements, so the differences should be treated as observed results rather than proof that reference capture caused the gains.
+All seven endpoint medians were higher in the reference-capture session. However, these were separate benchmark sessions, not interleaved or paired measurements. The differences should therefore be treated as observed results rather than proof that reference capture caused the gains.
 
-The baseline does not include a corresponding full endpoint suite in this experiment's retained results. Therefore, the endpoint table does not claim a direct full-suite comparison against the baseline.
+The retained results do not include a corresponding full endpoint suite for the baseline implementation. Consequently, this table does not claim a direct full-suite comparison against the baseline.
 
-### Stability validation
+### Stability Validation
 
-Each preconstructed variant was also tested for 10 minutes on plaintext, minimal API, and controller DI:
+Each preconstructed implementation was also tested for 10 minutes on plaintext, minimal API, and controller DI:
 
 | Scenario | Preconstructed pipeline (req/s) | With reference capture (req/s) |
 |---|---:|---:|
@@ -83,28 +84,34 @@ Each preconstructed variant was also tested for 10 minutes on plaintext, minimal
 
 All six stability runs completed with zero reported socket errors and zero non-2xx/3xx responses.
 
-### Correctness
+### Correctness and Lifetime Considerations
 
-The full test suite passed: **260 tests passed** on the tested implementation. The preconstructed chain is owned by `Dispatcher`, while the middleware pipeline remains alive for the lifetime of the chain. The reference-capture variation relies on the downstream continuation remaining part of that persistent chain.
+The full test suite passed: **260 tests passed** on the tested implementation.
 
-The reference capture is appropriate for the current synchronous middleware invocation model. Any future asynchronous middleware design must explicitly establish the lifetime of per-request execution state and any continuation retained beyond the invocation.
+The preconstructed chain is owned by `Dispatcher`, and the middleware pipeline remains alive for the lifetime of that chain. The reference-capture variation relies on the downstream continuation remaining part of this persistent chain.
+
+Reference capture is appropriate for the current synchronous middleware invocation model. A future asynchronous middleware design must explicitly establish the lifetime of per-request execution state and any continuation retained beyond the invocation.
 
 ## Conclusion
 
-The preconstructed pipeline removes per-request construction of the middleware continuation chain and showed a modest improvement in the focused plaintext comparison against baseline. It is the implementation selected for adoption in Mach.
+Preconstructing the middleware execution chain removes its per-request construction overhead and showed a modest improvement in the focused plaintext comparison against the baseline.
 
-The reference-capture variation avoids copying the downstream continuation when constructing `mach::Next`. Its full-suite and stability measurements were higher than those of the preconstructed-pipeline run, but the focused plaintext results varied substantially between sessions. The available measurements therefore do not isolate or conclusively quantify the independent benefit of reference capture.
+The adopted implementation includes an additional reference-capture optimization. This avoids copying the downstream continuation when constructing `mach::Next`.
+
+The reference-capture implementation produced higher median throughput across all seven full-suite endpoint comparisons and all three stability scenarios. However, the focused plaintext measurements varied substantially between sessions, and the benchmark sessions were not interleaved. The available results therefore support adopting the combined implementation, but do not conclusively quantify the independent performance contribution of reference capture.
 
 All retained benchmark sessions reported zero socket errors and zero non-2xx/3xx responses.
 
-## Measurement limitations
+## Measurement Limitations
 
-The CSV files retain throughput, average latency, latency percentiles (p50/p75/p90/p99 in raw results), and socket/HTTP error counts. They do not provide CPU utilization, memory usage, or machine/toolchain environment metadata. These metrics were not collected for this experiment.
+The CSV files retain throughput, average latency, latency percentiles (p50/p75/p90/p99 in raw results), and socket/HTTP error counts.
 
-The benchmark sessions were run sequentially rather than in an interleaved control/experiment order. System and run-to-run variation may therefore contribute to the observed differences. The results should be interpreted as measurements from these sessions, not as a controlled estimate of causal performance impact.
+CPU utilization, memory usage, and machine/toolchain environment metadata were not collected for this experiment.
+
+Benchmark sessions were run sequentially rather than in an interleaved control/experiment order. System and run-to-run variation may therefore contribute to the observed differences. The results should be interpreted as measurements from these sessions, not as a controlled estimate of causal performance impact.
 
 Raw measurements and summaries are retained in `results/`:
 
 - `baseline/` — focused plaintext baseline results.
-- `preconstructed_pipeline/` — focused plaintext and full endpoint results for the adopted implementation.
-- `preconstructed_pipeline_ref_capture/` — focused plaintext, full endpoint, and stability results for the reference-capture variation.
+- `preconstructed_pipeline/` — focused plaintext and full endpoint results for the preconstructed implementation.
+- `preconstructed_pipeline_ref_capture/` — focused plaintext, full endpoint, and stability results for the reference-capture implementation included in Mach.
