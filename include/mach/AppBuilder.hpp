@@ -160,7 +160,8 @@ namespace mach
         /**
          * Sets the port the application will listen on.
          *
-         * Defaults to 3143. The port must be between 1 and 65535.
+         * Defaults to 3143. The port must be between 0 and 65535. A value of 0
+         * requests an OS-assigned ephemeral port.
          * The port is validated when building the application.
          *
          * @param value The port number.

@@ -64,7 +64,7 @@ namespace
 
     class ExplicitBindingServer {
     public:
-        ExplicitBindingServer() : m_app(mach::AppBuilder().build()) {
+        ExplicitBindingServer() : m_app(mach::AppBuilder().port(0).build()) {
             registerEndpoints();
             m_thread = std::thread([this] {
                 m_app.run();
@@ -81,6 +81,10 @@ namespace
 
         ExplicitBindingServer(const ExplicitBindingServer&) = delete;
         ExplicitBindingServer& operator=(const ExplicitBindingServer&) = delete;
+
+        [[nodiscard]] std::uint16_t port() const noexcept {
+            return m_app.port();
+        }
 
     private:
         void registerEndpoints() {
@@ -232,9 +236,15 @@ namespace
         }
 
         void waitUntilReady() {
-            BeastHttpClient client;
             for (int attempt = 0; attempt < 100; ++attempt) {
                 try {
+                    const auto port = m_app.port();
+                    if (port == 0) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                        continue;
+                    }
+
+                    BeastHttpClient client("127.0.0.1", port);
                     (void)client.get("/explicit/ready");
                     return;
                 } catch (...) {
@@ -254,7 +264,7 @@ namespace
     }
 
     BeastHttpClient& client() {
-        static BeastHttpClient instance;
+        static BeastHttpClient instance("127.0.0.1", server().port());
         return instance;
     }
 

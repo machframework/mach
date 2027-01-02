@@ -31,7 +31,7 @@ namespace
 
     class ValidationServer {
     public:
-        ValidationServer() : m_app(mach::AppBuilder().build()) {
+        ValidationServer() : m_app(mach::AppBuilder().port(0).build()) {
             m_app.mapPost("/test", [](TestRequest request) {
                 return mach::ok(request);
             });
@@ -54,14 +54,23 @@ namespace
         ValidationServer(const ValidationServer&) = delete;
         ValidationServer& operator=(const ValidationServer&) = delete;
 
+        [[nodiscard]] std::uint16_t port() const noexcept {
+            return m_app.port();
+        }
+
     private:
         void waitUntilReady() {
             constexpr int attempts = 100;
 
-            BeastHttpClient client;
-
             for (int i = 0; i < attempts; ++i) {
                 try {
+                    const auto port = m_app.port();
+                    if (port == 0) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                        continue;
+                    }
+
+                    BeastHttpClient client("127.0.0.1", port);
                     (void)client.post(
                         "/test",
                         R"({"name":"Asaf","age":3})",
@@ -86,7 +95,7 @@ namespace
     }
 
     BeastHttpClient& httpClient() {
-        static BeastHttpClient client;
+        static BeastHttpClient client("127.0.0.1", validationServer().port());
         return client;
     }
 
