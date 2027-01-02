@@ -44,7 +44,7 @@ jobs:
             -DMACH_BUILD_BENCHMARKS=OFF
 
       - name: Build
-        run: cmake --build build --parallel 2
+        run: cmake --build build --parallel
 
       - name: Run regression tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --parallel "$(nproc)"
