@@ -2,10 +2,8 @@
 
 namespace mach::detail::middleware
 {
-    void MiddlewarePipeline::invoke(
-        dispatching::RequestExecution& execution,
-        const InternalNext& terminal) const {
-        auto current = terminal;
+    InternalNext MiddlewarePipeline::build(InternalNext terminal) const {
+        auto current = std::move(terminal);
 
         for (auto it = m_middlewares.rbegin(); it != m_middlewares.rend(); ++it) {
             auto* middleware = it->get();
@@ -17,6 +15,6 @@ namespace mach::detail::middleware
             };
         }
 
-        current(execution);
+        return current;
     }
 }

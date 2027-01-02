@@ -20,7 +20,7 @@ namespace mach::detail::middleware
         const InternalNext& next) {
         auto& middleware = execution.scope.resolve<TMiddleware>();
 
-        mach::Next publicNext([&execution, next = next]() {
+        mach::Next publicNext([&execution, &next]() {
             next(execution);
         });
 

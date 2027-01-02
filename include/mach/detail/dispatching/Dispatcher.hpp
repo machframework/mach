@@ -1,6 +1,7 @@
 #pragma once
 
 #include <mach/detail/middleware/MiddlewarePipeline.hpp>
+#include <mach/detail/middleware/InternalNext.hpp>
 
 namespace mach
 {
@@ -19,5 +20,6 @@ namespace mach::detail::dispatching
     private:
         di::Container& m_container;
         middleware::MiddlewarePipeline m_middlewarePipeline;
+        middleware::InternalNext m_middlewareChain;
     };
 }

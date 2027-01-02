@@ -10,17 +10,15 @@ namespace mach::detail::dispatching
     Dispatcher::Dispatcher(
         di::Container& container,
         middleware::MiddlewarePipeline&& middlewarePipeline)
-        : m_container(container), m_middlewarePipeline(std::move(middlewarePipeline)) {}
+        : m_container(container), m_middlewarePipeline(std::move(middlewarePipeline)),
+          m_middlewareChain(m_middlewarePipeline.build([](RequestExecution& requestExecution) {
+              requestExecution.context.executionPlan.endpoint->invoker->invoke(requestExecution);
+          })) {}
 
     void Dispatcher::execute(mach::Context& context) const {
         auto scope = m_container.createScope();
 
         RequestExecution execution(context, scope);
-
-        auto terminal = [](RequestExecution& requestExecution) {
-            requestExecution.context.executionPlan.endpoint->invoker->invoke(requestExecution);
-        };
-
-        m_middlewarePipeline.invoke(execution, terminal);
+        m_middlewareChain(execution);
     }
 }
