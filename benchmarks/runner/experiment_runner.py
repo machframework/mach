@@ -2,6 +2,7 @@ import argparse
 import re
 import statistics
 import time
+from pathlib import Path
 from datetime import datetime
 
 from common import (
@@ -163,7 +164,7 @@ def parse_args():
     )
     parser.add_argument(
         "--build-dir",
-        type=lambda value: __import__("pathlib").Path(value).resolve(),
+        type=lambda value: Path(value).resolve(),
         default=DEFAULT_BUILD_DIR,
         help="CMake build directory containing benchmark executables",
     )
