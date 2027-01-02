@@ -1,0 +1,11 @@
+session_id,timestamp,git_commit,server,path,phase,run,threads,connections,duration,rps,avg_latency_us,latency_stdev_us,max_latency_us,p50_latency_us,p75_latency_us,p90_latency_us,p99_latency_us,requests,transfer_per_sec,socket_errors,non_2xx_3xx
+20270102_163134,2027-01-02T16:32:09,b1bd7a3d20a411d80ef47cd3500f83ddb5f5901a,FrameworkBenchmarks,/plaintext,measured,1,16,100,30s,529534.66,180.55,36.61,3380,177,190,200,243,15938604,46.46MB,0,
+20270102_163134,2027-01-02T16:32:42,b1bd7a3d20a411d80ef47cd3500f83ddb5f5901a,FrameworkBenchmarks,/plaintext,measured,2,16,100,30s,543392.99,175.9,32.51,3140,174,181,190,393,16356160,47.68MB,0,
+20270102_163134,2027-01-02T16:33:15,b1bd7a3d20a411d80ef47cd3500f83ddb5f5901a,FrameworkBenchmarks,/plaintext,measured,3,16,100,30s,541903.32,176.47,38.27,7530,175,181,191,385,16310865,47.55MB,0,
+20270102_163134,2027-01-02T16:33:48,b1bd7a3d20a411d80ef47cd3500f83ddb5f5901a,FrameworkBenchmarks,/plaintext,measured,4,16,100,30s,546598.55,174.93,37.25,5980,173,180,191,386,16452306,47.96MB,0,
+20270102_163134,2027-01-02T16:34:21,b1bd7a3d20a411d80ef47cd3500f83ddb5f5901a,FrameworkBenchmarks,/plaintext,measured,5,16,100,30s,541389.34,176.56,33.95,3130,174,181,192,395,16295386,47.50MB,0,
+,,,,,,,,,,,,,,,,,,,,,0
+,,,,,,,,,,,,,,,,,,,,,0
+,,,,,,,,,,,,,,,,,,,,,0
+,,,,,,,,,,,,,,,,,,,,,0
+,,,,,,,,,,,,,,,,,,,,,0
