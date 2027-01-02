@@ -28,7 +28,9 @@ namespace mach::detail::di
         T& addSingletonInstance(T&& instance, ServiceAccess access = ServiceAccess::Internal);
 
         const ServiceDescriptor* getDescriptor(std::type_index type) const;
-        std::shared_ptr<void> getOrCreateSingleton(std::type_index type, Scope& scope) const;
+        std::shared_ptr<void> getOrCreateSingleton(
+            const ServiceDescriptor& descriptor,
+            Scope& scope) const;
 
         [[nodiscard]] Scope createScope();
 

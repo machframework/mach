@@ -43,7 +43,7 @@ namespace mach::detail::di
         }
 
         if (descriptor->lifetime == ServiceLifetime::Singleton) {
-            return m_container.getOrCreateSingleton(descriptor->type, *this);
+            return m_container.getOrCreateSingleton(*descriptor, *this);
         }
 
         auto instance = descriptor->factory(*this);

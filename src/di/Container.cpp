@@ -43,10 +43,10 @@ namespace mach::detail::di
         }
     }
 
-    std::shared_ptr<void> Container::getOrCreateSingleton(std::type_index type, Scope& scope)
-        const {
-        auto& entry = *m_singletonEntries.at(type);
-        const auto& descriptor = m_serviceRegistry.at(type);
+    std::shared_ptr<void> Container::getOrCreateSingleton(
+        const ServiceDescriptor& descriptor,
+        Scope& scope) const {
+        auto& entry = *m_singletonEntries.at(descriptor.type);
 
         std::call_once(entry.initializationFlag, [&] {
             entry.instance = descriptor.factory(scope);
