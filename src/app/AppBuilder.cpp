@@ -29,8 +29,8 @@ namespace
     }
 
     void validatePort(std::uint32_t port) {
-        if (port < 1 || port > 65535) {
-            throw std::invalid_argument("Invalid port. Port must be between 1 and 65535.");
+        if (port > 65535) {
+            throw std::invalid_argument("Invalid port. Port must be between 0 and 65535.");
         }
     }
 

@@ -1,5 +1,6 @@
 #include <mach/App.hpp>
 
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <typeindex>
@@ -48,7 +49,7 @@ namespace mach
         AppState m_state = AppState::Ready;
         std::unordered_set<std::type_index> m_mappedControllers;
 
-        std::mutex m_serverMutex;
+        mutable std::mutex m_serverMutex;
         std::unique_ptr<detail::server::Server> m_server;
 
         detail::routing::Router m_router;
@@ -144,6 +145,7 @@ namespace mach
                 server = m_server.get();
 
                 server->initialize();
+                m_appOptions.port = server->port();
 
                 m_state = AppState::Running;
             }
@@ -204,6 +206,7 @@ namespace mach
     }
 
     std::uint16_t App::Impl::port() const noexcept {
+        std::lock_guard lock(m_serverMutex);
         return static_cast<std::uint16_t>(m_appOptions.port);
     }
 

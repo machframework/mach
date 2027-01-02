@@ -50,8 +50,10 @@ namespace mach
 
         /**
          * Returns the port the application is configured to listen on (e.g. 3143, 8080).
+         * If the configured port is 0, returns the OS-assigned port after the
+         * application starts.
          *
-         * @return The configured port.
+         * @return The configured port, or 0 before startup when an ephemeral port is requested.
          *
          * @thread_safety This function is thread-safe.
          */

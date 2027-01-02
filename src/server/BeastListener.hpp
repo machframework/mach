@@ -48,6 +48,7 @@ namespace mach::detail::server
         // Start accepting incoming connections
         net::awaitable<void> run();
         void stop();
+        [[nodiscard]] std::uint16_t port() const;
 
     private:
         net::awaitable<void> do_accept();

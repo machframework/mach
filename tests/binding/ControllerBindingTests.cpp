@@ -169,7 +169,11 @@ namespace
     class ControllerBindingServer {
     public:
         ControllerBindingServer()
-            : m_app(mach::AppBuilder().addController<ExplicitBindingController>().build()) {
+            : m_app(
+                  mach::AppBuilder()
+                      .port(0)
+                      .addController<ExplicitBindingController>()
+                      .build()) {
             m_thread = std::thread([this] {
                 m_app.run();
             });
@@ -186,11 +190,21 @@ namespace
         ControllerBindingServer(const ControllerBindingServer&) = delete;
         ControllerBindingServer& operator=(const ControllerBindingServer&) = delete;
 
+        [[nodiscard]] std::uint16_t port() const noexcept {
+            return m_app.port();
+        }
+
     private:
         void waitUntilReady() {
-            BeastHttpClient client;
             for (int attempt = 0; attempt < 100; ++attempt) {
                 try {
+                    const auto port = m_app.port();
+                    if (port == 0) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                        continue;
+                    }
+
+                    BeastHttpClient client("127.0.0.1", port);
                     const auto response = client.get("/controller-binding/ready");
                     if (response.statusCode() == 200 && response.body() == "ready") {
                         return;
@@ -207,13 +221,17 @@ namespace
         std::thread m_thread;
     };
 
-    void ensureServerRunning() {
+    ControllerBindingServer& controllerBindingServer() {
         static ControllerBindingServer server;
-        (void)server;
+        return server;
+    }
+
+    void ensureServerRunning() {
+        (void)controllerBindingServer();
     }
 
     BeastHttpClient& client() {
-        static BeastHttpClient instance;
+        static BeastHttpClient instance("127.0.0.1", controllerBindingServer().port());
         return instance;
     }
 
