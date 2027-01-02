@@ -1,0 +1,2 @@
+session_id,timestamp,git_commit,server,path,runs,threads,connections,duration,median_rps,min_rps,max_rps,median_avg_latency_us,median_p50_latency_us,median_p90_latency_us,median_p99_latency_us,total_socket_errors,total_non_2xx_3xx
+20270102_140609,2027-01-02T14:08:56,4a51e9d8d70af45e666e22dd8f299c1ec1b5639c,FrameworkBenchmarks,/plaintext,5,16,100,30s,531212.26,515088.28,536969.44,180.45,176,198,396,0,0
